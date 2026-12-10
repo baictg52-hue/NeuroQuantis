@@ -44,6 +44,8 @@ Continuously observe the world → update state with evidence → then decide wh
 rather than:
 Recognize one sentence → execute a command immediately
 
+ Open source protocol: MIT
+
 MWS v0.1–v1.0（开源版摘要）
 
 Multimodal World State 是一个面向具身 AI 的统一世界状态层。
@@ -90,3 +92,5 @@ v0.1–v1.0 范围
 持续观察世界 → 用证据更新状态 → 再决定是否行动
 而不是：
 识别一句话 → 直接执行命令
+
+开源协议：MIT
