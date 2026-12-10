@@ -1,0 +1,4535 @@
+This document describes a multimodal world awareness and unified world model architecture (MWS) for embodied AI.
+The current version's focus is:
+•	Unified data contracts（Entity、Observation、Evidence、Event、State、Relation、Intent、Action）
+•	Multimodal evidence fusion and temporal alignment
+•	World state maintenance and event-driven updates
+•	Stratified representation of predictions, uncertainty, and causal assumptions
+•	Extensible runtime interfaces and acceptance orientations
+Where:
+•	Audio and visual frontends can operate independently.
+•	Events are propagated through the unified event bus.
+•	The state manager is responsible for coordinating status versions.
+•	Prediction, memory, and uncertainty analysis can be handled in parallel.
+•	Planner summarizes the current status and the prediction post-selection action.
+•	The Action Gateway is responsible for converting selected actions into actual execution requests.
+For embodied systems, the Action Gateway should distinguish between simulated actions and real execution, and provide action status, failure information, and execution feedback.
+This part is engineering reliability design, which does not mean the system must forcibly eliminate all uncertainties. Unknowns, conflicts, and model divergences remain valid internal states.
+
+Multimodal world perception layer
+The core is not to recognize voice, images, and text separately, but to let AI establish a unified system:
+The dynamic state of "person + voice + expression + body + environment + interactive relationship."
+Vision is not first about "recognizing faces"
+Traditional Vision:
+Camera
+ ↓
+Face Detection
+ ↓
+Face Recognition
+ ↓
+Object Detection
+We need to further become:
+Visual Field
+ ↓
+Scene Decomposition
+ ↓
+Person Tracking
+ ↓
+Body Structure
+ ↓
+Face / Eyes / Head
+ ↓
+Gesture / Motion
+ ↓
+Interaction
+ ↓
+Behavior State
+
+So once a person enters the field of view, the AI simultaneously maintains:
+Expressions can't simply be 'emotion recognition'
+This place is especially worth detailing.
+For example:
+🙂 ≠ Definitely happy
+😐 ≠ There must be no emotions
+😣 ≠ Definitely angry
+So don't design:
+Face → Emotion = Happy
+Instead, the following should be established:
+Facial Dynamics
+│
+├── Brow movement
+├── Eye aperture
+├── Blink
+├── Gaze
+├── Mouth movement
+├── Jaw movement
+├── Head movement
+└── Temporal changes
+Final formation:
+Facial State
++
+Voice Prosody
++
+Body Motion
++
+Context
+Then infer the possible affective state.
+For example:
+Smile ↑
+Voice pitch ↑
+Body orientation → Speaker
+Eye contact maintained
+Speech tempo ↑
+The system can be considered as follows:
+The probability of being in a "positive interaction state" is higher.
+But it won't hardcode it to:
+"This person must be happy."
+This is much more reliable than simply categorizing emojis.
+
+Body movements need to become "language of action"
+The body is not a bunch of bone points.
+For example:
+Arm ↑
+Its inherent significance is quite limited.
+But:
+Arm ↑
++
+Hand → Door
++
+Body → Door
++
+Gaze → Door
++
+Voice → "On"
+This leads to:
+Intent:
+Open(Door)
+Therefore, one is required:
+Action Graph
+For example:
+Person-01
+      │
+      ├── Gaze ─────────→ Door
+      │
+      ├── Right Hand ───→ Door Handle
+      │
+      ├── Body Orientation → Door
+      │
+      └── Speech ───────→ "Open"
+                              ↓
+                         Unified Intent
+Different modalities eventually converge into the same behavioral event.
+ Gestures require a first-class citizen to be separate
+Future embodied AI cannot be understood only as:
+"What did you say?"
+It should also be understood:
+"What do you mean?"
+For example, someone says:
+"Give me this."
+The visual system also discovered:
+Gaze → Object-07
+Index Finger → Object-07
+Body orientation → Object-07
+Hand reaching → Object-07
+So:
+"This."
+       ↓
+Object-07
+Completion of reference dissolution.
+This is much more reliable than pure language model guesses.
+The eyes are actually a very important input
+I will include:
+Gaze Tracking
+Promoted to the core level.
+AI needs to continuously know:
+Person-01
+   ↓
+Head direction
+   ↓
+Eye direction
+   ↓
+Attention target
+For example, three people standing in a room at the same time.
+A is speaking:
+"Bring it over."
+If A's gaze and gestures are both pointed at the cup in front of B, then the AI can determine:
+Speaker = A
+Target Person = Robot
+Object = Cup-02
+Instead of simply guessing based on linguistic context.
+________________________________________
+The body also needs a "dynamic trajectory"
+Static posture is insufficient.
+For example:
+Ingredients:
+Motion Field
+So AI can understand
+Stand up
+ ↓
+Turn around
+ ↓
+and walked toward the door
+ ↓
+Reach out
+ ↓
+Hold onto the doorknob
+ ↓
+Open the door
+This is no longer just "human posture recognition."
+Instead:
+Understanding behavioral processes.
+The most critical is "cross-modal time synchronization."
+This will become the core of the entire system.
+For example:
+10.201 s
+Pointing to the cup
+
+10.248 s
+Turn your gaze to the cup
+
+10.317 s
+He said, "Take this."
+
+10.421 s
+Body facing the robot
+10.201 s
+Pointing to the cup
+
+10.248 s
+Turn your gaze to the cup
+
+10.317 s
+He said, "Take this."
+
+10.421 s
+Body facing the robot
+The system should not treat these as four separate events.
+Instead, it should be integrated into:
+EVENT #2041
+
+Actor:
+Person-01
+
+Target:
+Robot
+
+Object:
+Cup-02
+
+Intent:
+Request(Cup-02)
+
+Evidence:
+Voice
++ Gaze
++ Gesture
++ Body orientation
+
+Confidence:
+0.96
+This is multimodal event fusion.
+________________________________________
+Ultimately, a unified model of the human state can be formed
+For example:
+                    HUMAN-01
+                       │
+        ┌──────────────┼──────────────┐
+        ↓              ↓              ↓
+      Voice          Vision          Motion
+        │              │              │
+     Speaker          Face          Body
+        │              │              │
+     Speech          Gaze          Gesture
+        │              │              │
+        └──────────────┼──────────────┘
+                       ↓
+                Temporal Fusion
+                       ↓
+                Interaction Graph
+                       ↓
+                 Intent State
+                       ↓
+                 World Model
+There is also a very important thing among them:
+Temporal Memory
+AI should not only understand:
+"What's this person's current state?"
+It should also be understood:
+"How did this state form?"
+For example:
+5 sec ago
+Normal conversation
+
+3 sec ago
+The voice suddenly quickened
+
+2 sec ago
+His brows furrowed
+
+1 sec ago
+The body retreats
+
+Now
+Stop talking
+Single-frame vision may not be noticeable.
+But time series already provide a wealth of information.
+So the final MWS should not output "text"
+Instead, a unified output should be produced:
+WORLD STATE
+For example:
+WorldState #7821
+
+People:
+  Person-01
+  Person-02
+
+Person-01:
+  location = (x,y,z)
+  gaze = Object-04
+  posture = standing
+  motion = reaching
+  facial_state = changing
+  speech = active
+
+Person-02:
+  location = (x,y,z)
+  gaze = Person-01
+  posture = seated
+
+Objects:
+  Object-04 = cup
+  Object-07 = door
+
+Events:
+  Person-01 → pointing(Object-04)
+  Person-01 → speaking
+  Person-02 → observing
+
+Interaction:
+  Person-01 → Robot
+  target = Object-04
+
+Intent:
+  probable_request(Object-04)
+
+Confidence:
+  0.94
+At this time, language is only part of the state of the world 
+Then merge with the previous SAW
+We now actually have a more complete architecture:
+                 MULTIMODAL WORLD
+                        │
+          ┌─────────────┴─────────────┐
+          ↓                           ↓
+    ACOUSTIC FIELD               VISUAL FIELD
+          │                           │
+    Source Graph                 Scene Graph
+          │                           │
+    Speaker Track                Person Track
+          │                           │
+    Speech Object                 Face State
+          │                       Body Pose
+          │                       Gaze
+          │                       Gesture
+          │                       Motion
+          └─────────────┬─────────────┘
+                        ↓
+                 TEMPORAL FUSION
+                        ↓
+                INTERACTION GRAPH
+                        ↓
+                  WORLD STATE
+                        ↓
+               INTENT / PREDICTION
+                        ↓
+                     ACTION
+                        ↓
+                 WORLD FEEDBACK
+                        ↺
+
+
+We formally converge it into a unified data model. The core goal is: no modality directly determines the "facts," but instead provides evidence to the same Event/State layer with temporal, spatial, provenance, and confidence levels 
+First, define two core objects:
+WorldState = The current state of the world
+Event = An event in which the world state changes
+Relationship between the two:
+Event(t)
+   ↓
+State Transition
+   ↓
+WorldState(t+1)
+That is to say:
+An Event is a change, and State is the world temporarily established after the change.
+1. Top-level structure
+MWS
+│
+├── WorldState
+│
+├── EventStream
+│
+├── EntityGraph
+│
+├── RelationGraph
+│
+├── EvidenceStore
+│
+└── Uncertainty
+The core of these is:
+Entity
+Event
+State
+Relation
+Evidence
+2. Entity: The "thing" in the world
+Any continuously tracked object enters the Entity.
+Entity {
+    id
+    type
+    attributes
+    position
+    orientation
+    temporal_state
+    confidence
+}
+For example:
+Person-01
+Person-02
+Robot-01
+Cup-07
+Through-03
+Vehicle-12
+Even:
+SoundSource-21
+UnknownObject-04
+It can also become an Entity.
+Therefore:
+"A sound" is not necessarily just an audio fragment; it can become a persistent sound source entity.
+3. State: Current status
+State Description:
+What is it like now?
+For example:
+State {
+    entity_id: Person-01,
+
+    location: [x,y,z],
+
+    posture: standing,
+
+    gaze: Object-07,
+
+    head_orientation: [yaw,pitch,roll],
+
+    hand_state: reaching,
+
+    facial_state: {
+        eye_opening: ...
+        brow_position: ...
+        mouth_state: ...
+    },
+
+    speech_state: speaking,
+
+    attention_target: Object-07,
+
+    confidence: 0.94
+}
+Note that I won't write directly here:
+emotion = angry
+Instead, it preserves a more fundamental state of observation.
+For example:
+facial_motion
+voice_prosody
+body_tension
+movement_speed
+gaze_pattern
+Then the higher-level reasoning:
+possible_affective_state
+Avoid disguising speculation as fact.
+4. Event: What happened
+Event Description:
+What has changed?
+Unified format:
+Event {
+    id
+
+    timestamp
+
+    duration
+
+    actor
+
+    action
+
+    target
+
+    source
+
+    location
+
+    modalities
+
+    evidence
+
+    previous_state
+
+    resulting_state
+
+    confidence
+}
+For example, a person reaching out to hold a cup
+Event {
+    id: E-10421,
+
+    timestamp: 10.421,
+
+    actor: Person-01,
+
+    action: reach,
+
+    target: Cup-07,
+
+    source: visual,
+
+    modalities: [
+        body,
+        hand,
+        gaze
+    ],
+
+    confidence: 0.96
+}
+5. The voice also fully enters the same Event
+For example:
+"Give me the cup."
+Not to create another Speech data structure.
+Instead:
+Event {
+    id: E-10422,
+
+    actor: Person-01,
+
+    action: request,
+
+    target: Cup-07,
+
+    modalities: [
+        speech,
+        gaze,
+        gesture
+    ],
+
+    speech: {
+        transcript: "Give me the cup",
+        speaker_id: Person-01,
+        prosody: ...
+    },
+
+    confidence: 0.93
+}
+This way, voice, vision, and gestures can naturally be merged.
+6. Multimodal Evidence
+This is a very important layer in the entire architecture.
+Don't let the following:
+Camera → Truth
+Microphone → Truth
+Camera → Truth
+Microphone → Truth
+Instead, it should:
+Camera ─────┐
+Microphone ─┤
+Depth ──────┤
+IMU ────────┤
+Touch ──────┤
+            ↓
+         Evidence
+            ↓
+       Event / State
+For example:
+Evidence #881
+
+source:
+Camera-02
+
+observation:
+index_finger → Cup-07
+
+confidence:
+0.91
+
+timestamp:
+10.317
+Meanwhile:
+Evidence #882
+
+source:
+Microphone-01
+
+observation:
+"Give me this."
+
+speaker:
+Person-01
+
+confidence:
+0.87
+Then:
+Evidence #883
+
+source:
+EyeTracker
+
+observation:
+gaze → Cup-07
+
+confidence:
+0.94
+Three Pieces of Evidence Integration:
+                    ┌─ Camera
+                    │
+Evidence ───────────┼─ Microphone
+                    │
+                    └─ Gaze
+                         ↓
+                   Event Fusion
+                         ↓
+                Request(Cup-07)
+Ultimately:
+Event confidence = 0.97
+7. Relation: Truly connecting the world
+The entity itself is not enough.
+We need:
+Relation {
+    subject
+    relation
+    object
+    confidence
+    temporal_scope
+}
+For example:
+Person-01
+    ──looking_at──→ Cup-07
+
+Person-01
+    ──speaking_to──→ Robot-01
+
+Person-01
+    ──holding──→ Cup-07
+
+Cup-07
+    ──located_on──→ Table-02
+Thus, the world became:
+Person
+  │
+  ├── gaze ──→ Cup
+  │
+  ├── speech → Robot
+  │
+  └── hand ──→ Cup
+这就是 Interaction Graph。 
+8. Timeline
+Event/State cannot be just one instant.
+So every object should have:
+TemporalState
+For example:
+10.0 s
+standing
+
+10.4 s
+turning
+
+10.8 s
+looking_at(Cup)
+
+11.2 s
+reaching(Cup)
+
+11.8 s
+holding(Cup)
+So the AI can see:
+standing
+   ↓
+turn
+   ↓
+look
+   ↓
+reach
+   ↓
+Grasp
+This is compared to a single frame:
+"Hand position = X"
+Much stronger.
+Because behavior is essentially a temporal structure.
+9. The most important layer: Uncertainty
+We formally write "uncertainty" into the data structure.
+Uncertainty {
+    confidence
+    ambiguity
+    competing_hypotheses
+    missing_information
+}
+Uncertainty {
+    confidence
+    ambiguity
+    competing_hypotheses
+    missing_information
+}
+For example:
+Hypothesis A:
+Person-01 → asking for Cup-07
+confidence = 0.78
+
+Hypothesis B:
+Person-01 → asking for Bottle-02
+confidence = 0.19
+The system will not rush to treat A as an absolute fact.
+Waiting for the next frame:
+gaze → Cup-07
+hand → Cup-07
+speech → "This"
+A：
+0.78 → 0.96
+B：
+0.19 → 0.02
+This forms a truly continuous reasoning process.
+10. Ultimately unify the model
+We can compress it to:
+                    WORLD
+                      │
+        ┌─────────────┐
+        ↓                          ↓
+      ENTITY                      EVENT
+        │                          │
+      STATE                    STATE CHANGE
+        │                          │
+        └─────────────┘
+                      ↓
+                  RELATIONS
+                      ↓
+                  EVIDENCE
+                      ↓
+                 UNCERTAINTY
+                      ↓
+                WORLD STATE
+                      ↓
+                 PREDICTION
+                      ↓
+                   ACTION
+                      ↓
+                NEW EVIDENCE
+                      ↺
+Here a very beautiful closed loop appears:
+Evidence → Event → State → Prediction → Action → Evidence
+________________________________________
+11. A complete example
+Real-life scenario:
+Someone looked at the cup, pointed at it, and said:
+"Give me this."
+The system may form:
+Entity:
+Person-01
+Cup-07
+Robot-01
+
+Evidence:
+E1 = gaze(Person-01 → Cup-07)
+E2 = gesture(Person-01 → Cup-07)
+E3 = speech(Person-01, "I'm not going to talk")
+E4 = body_orientation(Person-01 → Robot-01)
+
+Event:
+E5 = request(
+        actor = Person-01,
+        target = Robot-01,
+        object = Cup-07
+     )
+
+State Transition:
+Robot-01
+    idle
+      ↓
+request_received
+
+Intent:
+retrieve(Cup-07)
+
+Confidence:
+0.97
+Then the robot takes action.
+The camera looked again:
+Robot → Cup
+Robot → approaching
+Hand → Cup
+A new Event enters the system again.
+So the whole system is not:
+"Identify a sentence, then execute the command."
+Instead:
+"Continuously observe the world and decide the next step based on changes in the world's state."
+This is exactly the direction we want.
+
+Observation is evidence, Event is change, State is the current world, Intent is inference, and Action is decision-making.
+The five are strictly separated.
+Observation
+    ↓
+Evidence
+    ↓
+Event
+    ↓
+State Transition
+    ↓
+World State
+    ↓
+Intent / Prediction
+    ↓
+Action
+    ↓
+New Observation
+1.	Unified object model
+World
+│
+├── Entity
+│
+├── Observation
+│
+├── Evidence
+│
+├── Event
+│
+├── State
+│
+├── Relation
+│
+├── Intent
+│
+└── Action
+Entity
+Ongoing objects in the world:
+Person
+Robot
+Object
+Animal
+Vehicle
+SoundSource
+Environment
+Unknown
+
+Observation
+What the sensor directly observes:
+Camera:
+    hand_position = ...
+    
+Microphone:
+    speech_segment = ...
+
+Depth:
+    distance = ...
+
+IMU:
+    acceleration = ...
+Observation 不允许直接写 Intent。
+2. The formal structure of the Event
+It can first be defined as:
+{
+  "event_id": "evt_000184",
+  "type": "gesture.point",
+  "timestamp": 1769918401.421,
+  "duration": 0.32,
+
+  "actor": "person_01",
+  "target": "object_07",
+
+  "location": {
+    "frame": "world",
+    "position": [1.42, 0.83, 2.10]
+  },
+
+  "modalities": [
+    "vision",
+    "body",
+    "gaze"
+  ],
+
+  "evidence": [
+    "obs_812",
+    "obs_813",
+    "obs_814"
+  ],
+
+  "confidence": 0.94
+}
+This means that a "pointing action" no longer belongs to a single visual module.
+It became an event that the entire World Model could understand  
+________________________________________
+3. The formal structure of State
+State describes the state of an entity within a specific time window:
+{
+  "entity_id": "person_01",
+
+  "timestamp": 1769918401.421,
+
+  "state": {
+    "position": [1.42, 0.83, 2.10],
+    "orientation": [0.12, 1.57, 0.02],
+
+    "posture": "standing",
+
+    "gaze": {
+      "target": "object_07",
+      "confidence": 0.91
+    },
+
+    "hands": {
+      "left": "idle",
+      "right": "pointing"
+    },
+
+    "face": {
+      "eye_state": "open",
+      "mouth_state": "speaking",
+      "brow_state": "raised"
+    },
+
+    "voice": {
+      "speaking": true,
+      "speaker_confidence": 0.97
+    }
+  }
+}
+This is especially important:
+State preserves the observed state without forcing complex psychological inferences into it.
+________________________________________
+4. Intent exists independently
+For example:
+"Give me this."
+The system may obtain:
+{
+  "intent_id": "intent_0091",
+
+  "actor": "person_01",
+  "receiver": "robot_01",
+
+  "type": "request",
+
+  "action": "retrieve",
+
+  "object": "object_07",
+
+  "evidence": [
+    "evt_184",
+    "evt_185",
+    "evt_186"
+  ],
+
+  "confidence": 0.96
+}
+Like this:
+"Pointing to the cup"
+And:
+"You want me to get a cup."
+They won't mix together.
+The former is Event 
+The latter is Intent  
+This is crucial for reliability.
+5. 表情也进入 Event/State
+For example, a person's eyebrows are raised, eyes widen, or mouth changes.
+The system does not directly:
+emotion = surprise
+Instead:
+{
+  "type": "facial.change",
+
+  "actor": "person_01",
+
+  "features": {
+    "brow_raise": 0.82,
+    "eye_opening": 0.91,
+    "mouth_opening": 0.67
+  },
+
+  "confidence": 0.93
+}
+Then, through time and contextual fusion:
+Facial Event
++
+Voice Event
++
+Body Event
++
+Context
+        ↓
+Affective Hypothesis
+For example:
+possible_state:
+    surprise
+
+confidence:
+    0.78
+Inference and observation remain separate.
+6. The sound is also completely unified
+For example, the system hears someone say:
+"Wait."
+At the same time, a car was detected approaching.
+So it's not a simple output:
+"Wait."
+Instead:
+Event A:
+    speech
+    actor = person_02
+    content = "Wait"
+
+Event B:
+    vehicle.approaching
+    source = acoustic_17
+
+Relation:
+    acoustic_17
+        → located_near
+        → person_02
+So World Model knows:
+Language events
++
+Environmental events
++
+Spatial relationships
++
+Time relations
+Not just a single line of subtitles.
+7. The core mechanism of multimodal fusion
+We can now define:
+Fusion(Event₁ ... Eventₙ)
+        ↓
+Temporal Alignment
+        ↓
+Spatial Alignment
+        ↓
+Entity Matching
+        ↓
+Cross-modal Correlation
+        ↓
+Evidence Weighting
+        ↓
+Unified Event
+For example:
+Vision:
+Pointing to Cup-07
+
+Gaze:
+Gaze → CUP-07
+
+Speech:
+"This."
+
+Body:
+Body facing Cup-07
+
+Context:
+Previously, there was discussion about cups
+Ultimately:
+Unified Reference:
+"This" = Cup-07
+Instead of letting the language model guess individually.
+8. Timeline officially added
+We need three concepts of time:
+event_time
+observation_time
+processing_time
+Because the real system has delays.
+For example:
+10.000s
+Real action occurs
+
+10.043s
+Camera capture
+
+10.067s
+Microphone 捕获
+
+10.091s
+Fusion complete
+
+10.105s
+World State 更新
+So you can't simply use a timestamp.
+This is very important for the future of real-time robots.
+9. World state versioning
+Each State update generates a version:
+WorldState v1001
+
+        ↓ Event
+
+WorldState v1002
+
+        ↓ Event
+
+WorldState v1003
+Therefore, we naturally obtain:
+Current State
++
+Previous State
++
+Transition
+That is to say:
+AI not only knows "what is now," but also "why it became the way it is now."
+This also naturally connects with the Recovery-as-Control approach we discussed earlier  
+10. Ultimately unify the closed loop
+Now the entire architecture can converge to:
+                    REAL WORLD
+                         │
+          ┌───────────────┐
+          ↓              ↓              ↓
+       AUDIO           VISION         OTHER
+          │              │              │
+          └───────────────┘
+                         ↓
+                   OBSERVATIONS
+                         ↓
+                      EVIDENCE
+                         ↓
+              ┌───────────┐
+              ↓                     ↓
+            EVENT                 STATE
+              │                     │
+              └───────────┘
+                         ↓
+                   RELATION GRAPH
+                         ↓
+                    WORLD STATE
+                         ↓
+              ┌───────────┐
+              ↓                     ↓
+           INTENT               PREDICTION
+              │                     │
+              └───────────┘
+                         ↓
+                       ACTION
+                         ↓
+                    REAL WORLD
+                         │
+                         └────────↺
+
+At this point, a very critical architectural aspect has emerged:
+Modals are unified, but modals themselves have not disappeared.
+AI still knows:
+This evidence comes from the voice
+This one comes from the visuals
+This one comes from the eyes
+This one comes from the body
+This one comes from touch
+But the upper layer does not need to write separately:
+Vision Logic
+Gesture Logic
+Emotion Logic
+Instead, they face it uniformly:
+Observation
+→ Evidence
+→ Event
+→ State
+→ Relation
+→ Intent
+This is the foundation for our next stage to directly implement TypeScript/Python Schema + JSON Schema + Event Bus + World State Engine 
+
+Event → State Transition Engine。 
+This layer is the "skeleton" of the entire architecture. The front layer is responsible for seeing, hearing, and identifying evidence; this layer organizes continuous changes into a world state that does not easily become chaotic.
+1. Core model
+Instead of directly overriding State, the Event goes through a clear state transition:
+Observation
+    ↓
+Evidence
+    ↓
+Event
+    ↓
+State Transition
+    ↓
+New State
+Mathematically, it can be abstracted as:
+S(t+1) = F(S(t), E(t), C(t))
+Where:
+•	S(t) = 当前 World State
+•	E(t) = New Event
+•	C(t) = current context
+•	F = State Transition Engine
+2. Events are divided into three basic types
+This is the next crucial step for convergence.
+A. START
+A certain state has started.
+Person-01
+→ starts speaking
+
+Event:
+speech.start
+B. UPDATE
+The state changes.
+Person-01
+→ gaze changes
+→ Cup-07
+
+Event:
+gaze.update
+C. END
+Status ended.
+Person-01
+→ stops speaking
+
+Event:
+speech.end
+So a continuous behavior:
+speech.start
+    ↓
+speech.update
+    ↓
+speech.update
+    ↓
+speech.end
+It can form a complete lifecycle.
+3. State should not be "overridden"
+This is especially important.
+Error Method:
+Old State
+   ↓
+New State
+   ↓
+Old State disappears
+More reasonable:
+State₀
+  ↓ Event₁
+State₁
+  ↓ Event₂
+State₂
+  ↓ Event₃
+State₃
+Therefore, each change is essentially the following:
+Transition {
+    from
+    event
+    to
+}
+For example:
+Person-01
+standing
+   │
+   │ walk.start
+   ↓
+walking
+   │
+   │ reach.start
+   ↓
+reaching
+   │
+   │ grasp
+   ↓
+holding(Cup-07)
+This way, the system naturally knows how the behavior occurs.
+4. The State Machine should not have only one state
+The real world is parallel.
+A person can simultaneously:
+speaking
++
+walking
++
+looking_at(Cup)
++
+smiling
++
+holding(Phone)
+So it cannot be designed to...
+Person = "walking"
+Instead, it should:
+Person-01
+│
+├── locomotion = walking
+├── speech = speaking
+├── gaze = Cup-07
+├── hand_right = holding(Phone)
+├── facial_state = ...
+└── interaction = Person-02
+That is:
+Composite State
+Multiple state dimensions exist simultaneously.
+5. There are also relationships between states
+For example:
+Person-01
+├── gaze → Cup-07
+├── hand → Cup-07
+├── speech → Robot-01
+└── body → Robot-01
+After fusion:
+Intent:
+Request(Robot, Cup-07)
+Therefore, an Intent is not directly generated by a specific Event.
+It is:
+Multiple State
++
+Multiple Events
++
+Temporal Context
++
+Relation
+        ↓
+Intent
+6. Conflict resolution
+Conflicts will inevitably occur in the real world.
+For example:
+Camera:
+Person-01 → Cup-07
+
+Speech:
+"Not this."
+
+Gaze:
+→ Bottle-02
+At this point, the system cannot immediately:
+Intent = Cup-07
+Instead, it should produce:
+Conflict {
+    hypothesis_A:
+        Cup-07
+
+    hypothesis_B:
+        Bottle-02
+
+    status:
+        unresolved
+}
+Then wait for new evidence.
+For example:
+Person-01
+→ Turn the hand to Bottle-02
+So:
+Bottle-02 confidence
+0.42 → 0.91
+Conflicts are resolved automatically.
+7. "Don't know" becomes a legal status
+I want to keep this in particular in mind.
+The system must allow:
+UNKNOWN
+And:
+UNCERTAIN
+CONFLICTED
+STILLS
+LOST
+RECOVERING
+For example, when a person temporarily loses sight:
+Person-01
+state = LOST
+Instead of:
+Person-01 = disappeared
+Because:
+The sensors do not see that things in the ≠ world do not exist.
+This is very important for embodied AI.
+8. State lifecycle
+We can formally define:
+NEW
+ ↓
+ACTIVE
+ ↓
+UPDATED
+ ↓
+STILLS
+ ↓
+LOST
+ ↓
+RECOVERED
+ ↓
+ACTIVE
+For example:
+Person-01 detected
+       ↓
+ACTIVE
+       ↓
+Camera blocked
+       ↓
+STILLS
+       ↓
+still missing
+       ↓
+LOST
+       ↓
+voice detected
+       ↓
+RECOVERED
+At this time, sound can also help reorient vision.
+This is cross-modal recovery.
+9. Thus, a very important mechanism emerged
+Cross-Modal Recovery
+For example:
+Vision:
+Person-01 lost
+But:
+Audio:
+Speaker-01 detected
+Direction = 42°
+Integration:
+last_known_position
++
+audio_direction
++
+Depth
+Rebuild:
+Person-01
+position = estimated
+confidence = 0.83
+Then:
+Vision reacquired
+confidence = 0.97
+This means:
+A sensor failure does not mean the world model is failing.
+10. 最终形成 State Transition Engine
+                  EVENT
+                    │
+                    ↓
+             Event Validator
+                    │
+                    ↓
+             Entity Resolver
+                    │
+                    ↓
+             Temporal Matches
+                    │
+                    ↓
+             Relation Resolver
+                    │
+                    ↓
+             Conflict Detector
+                    │
+          ┌─────────┐
+          ↓                   ↓
+      Compatible           Conflict
+          │                 │
+          ↓                   ↓
+    State Transition      Hypothesis
+          │                 │
+          └─────────┘
+                    ↓
+               World State
+                    │
+                    ↓
+               Prediction
+                    │
+                    ↓
+                 Action
+11. At this point, our World State has begun to "come alive"
+Here's a complete process:
+t0
+Person-01
+standing
+idle
+
+t1
+speech.start
+"Give me that."
+
+t2
+gaze → Cup-07
+
+t3
+hand → Cup-07
+
+t4
+speech continues
+"That's the one."
+
+t5
+robot begins approach
+
+t6
+Person-01 reaches
+
+t7
+robot hands Cup-07
+
+t8
+Person-01 grasps Cup-07
+
+t9
+interaction complete
+The system ultimately understood not nine isolated records.
+Instead:
+Interaction Episode
+Person-01
+    requested
+        ↓
+Cup-07
+    retrieved
+        ↓
+Interaction
+    Completed
+这就是从 Event Stream 进入 Episode Understanding。
+The next stage
+Now there are:
+├── Acoustic Understanding
+├── Visual Understanding
+├── Face / Gaze
+├── Body / Gesture
+├── Entity
+├── Evidence
+├── Event
+├── State
+├── Relation
+├── Intent
+└── State Transition Engine
+
+Episode / Interaction Memory。
+In this edition, we address a core issue:
+AI no longer just knows "what's happening now," but "what this series of events is happening in."
+1. What is an Episode?
+The Event is:
+"Something happened."
+Episode is:
+"Together, these things form an ongoing process."
+For example:
+Event 1:
+Person → looks at cup
+
+Event 2:
+Person → points at cup
+
+Event 3:
+Person → says "把这个给我"
+
+Event 4:
+Robot → approaches cup
+
+Event 5:
+Robot → picks up cup
+
+Event 6:
+Robot → gives cup
+
+Event 7:
+Person → receives cup
+The system should not retain only seven events.
+It should be formed as:
+Episode #204
+
+Type:
+object_request
+
+Actor:
+Person-01
+
+Agent:
+Robot-01
+
+Object:
+Cup-07
+
+Start:
+10.21s
+
+End:
+17.83s
+
+Status:
+Completed
+So the AI understands:
+Person-01 requested Robot-01 to submit Cup-07; this interaction has been completed.
+2. Episodes have a lifecycle
+DETECTED
+   ↓
+FORMING
+   ↓
+ACTIVE
+   ↓
+PAUSED
+   ↓
+RESUMED
+   ↓
+COMPLETED
+Also allowed:
+ABANDONED
+FAILED
+INTERRUPTED
+UNKNOWN
+For example:
+Person:
+"Give me that."
+
+Episode:
+FORMING
+
+Robot:
+Start searching for objects
+
+Episode:
+ACTIVE
+
+The robot did not find the target
+
+Episode:
+INTERRUPTED
+
+Re-examine
+
+Episode:
+RESUMED
+
+Eventually, I found the target
+
+Episode:
+COMPLETED
+This is much stronger than a simple command-response model.
+3. Episode 自动聚合 Event
+Episode Engine determines whether an event belongs to the same process based on several dimensions:
+Temporal proximity
++
+Shared actors
++
+Shared target
++
+Shared location
++
+Semantic relationship
++
+Causal relationship
+For example:
+A Look at the Cup
+A refers to a cup
+A says "this"
+Even if three events come from different modules, they will be aggregated:
+Episode Candidate
+      ↓
+same actor
+same target
+same time window
+      ↓
+MERGE
+4. Interaction Graph
+Further formation within the Episode:
+Person-01
+     │
+     │ request
+     ↓
+Robot-01
+     │
+     │ retrieve
+     ↓
+Cup-07
+     │
+     │ transfer
+     ↓
+Person-01
+This is what it is:
+Interaction Graph
+It records more than just this:
+Whoever saw whom.
+Instead:
+Who did what to whom, and how things developed.
+5. Causality
+v0.4 can start introducing very light causal relationships.
+For example:
+Speech:
+"Give me the cup."
+        ↓
+Intent:
+retrieve(Cup)
+        ↓
+Robot action:
+approach(Cup)
+        ↓
+Robot action:
+grasp(Cup)
+        ↓
+Robot action:
+transfer(Cup)
+Formation:
+CAUSE / ENABLE / RESULT
+But here, a strict distinction is needed:
+Observation
+I saw a robot holding a cup.
+Causal hypothesis
+The robot took the cup to respond to the request.
+The latter remains speculation.
+Therefore:
+causal_confidence = 0.87
+It cannot be disguised as a definite fact.
+6. Episode Context Window
+Now AI has gained a new layer of context:
+Current World
+      +
+Current Episode
+      +
+Recent Episodes
+      +
+Relevant Long-term Memory
+For example, a user says:
+"Still the same as before."
+AI doesn't need to guess again.
+It can find:
+Previous Episode
+Object:
+Cup-07
+
+Current reference:
+"That thing just now..."
+
+Resolution:
+Cup-07
+confidence = 0.94
+This is temporal continuity.
+7. Episode Memory is not permanent memory
+Here, an important distinction is needed:
+Working Episode Memory
+        ↓
+Recent Interaction Memory
+        ↓
+Long-term Semantic Memory
+What just happened:
+high detail
+After a while:
+Compressed
+In the end, you might only remain:
+"Today, a user requested a robot to deliver a cup."
+Therefore, the world model will not be allowed to expand infinitely.
+8. Episode Compression
+For example, the original event:
+E1 gases
+E2 gesture
+E3 speech
+E4 approach
+E5 grasp
+E6 transfer
+E7 receive
+After compression:
+Episode:
+Person requested Cup-07
+Robot retrieved and transferred it
+Status = completed
+But the important thing is:
+The original Event can still be reaccessed.
+Thus it forms:
+Compressed Episode
+       │
+       ├── summary
+       ├── state changes
+       ├── causal hypotheses
+       └── source events
+This aligns very well with the backtracking structure we discussed earlier.
+9. Episode Conflict
+In the real world, the following will also appear:
+Episode A:
+Person requested Cup
+
+Episode B:
+Person rejected Cup
+If it happens:
+"Not this cup."
+The system cannot delete Episode A.
+Instead, it should:
+Episode A
+status = superseded
+
+Episode B
+status = active
+So:
+Request(Cup-07)
+      ↓
+Correction
+      ↓
+Reject(Cup-07)
+      ↓
+Request(Cup-09)
+This is essentially the behavior correction chain.
+10. The most important new structure: Episode Chain
+Multiple Episodes can form a larger process:
+Episode A
+    ↓
+Episode B
+    ↓
+Episode C
+    ↓
+Episode D
+For example:
+Find the key
+   ↓
+Find the key
+   ↓
+Open the door
+   ↓
+Enter the room
+Formation:
+Task / Activity Chain
+Thus, three time scales began to appear in architecture:
+Event
+  ↓
+Episode
+  ↓
+Activity
+11. v0.4 Complete Architecture
+                    REAL WORLD
+                        │
+             ┌──────────┴──────────┐
+             ↓                     ↓
+        Observations            Sensors
+             ↓
+          Evidence
+             ↓
+           Events
+             ↓
+      State Transition
+             ↓
+        World State
+             ↓
+      ┌──────┐
+      ↓             ↓
+   Relations      Intent
+      │            │
+      └──────┘
+             ↓
+       Episode Engine
+             ↓
+     Interaction Graph
+             ↓
+      Episode Memory
+             ↓
+       Activity Chain
+             ↓
+       Prediction
+             ↓
+          Action
+             ↓
+        REAL WORLD
+             ↺
+The real changes in v0.4
+Up to v0.3:
+AI can understand state changes.
+By v0.4:
+AI begins to understand the processes formed between state changes.
+This is a significant leap.
+It means:
+"He said one sentence."
+No longer the final unit.
+The real unit begins to become:
+"One person made a request
+→ AI understands goals
+→ AI performs actions
+→ The environment changes
+→ people provide feedback
+→ Interaction completed"
+这就是 Interaction Episode。
+Prediction / Anticipation Layer。
+This edition began to shift MWS from "understanding the world that has already happened" to "understanding where the world is headed."
+The core changes are:
+v0.4 Remember the process, v0.5 Predict the next steps of the process.
+But prediction is not a prophecy. It should maintain multiple possible future states, contracting or re-unfolding as new evidence continually contracts.
+v0.5
+The overall structure becomes:
+Observation
+     ↓
+Evidence
+     ↓
+Event
+     ↓
+State
+     ↓
+Episode
+     ↓
+Trajectory
+     ↓
+Possible Futures
+     ↓
+Prediction
+     ↓
+Action
+     ↓
+New Observation
+     ↺
+1. Prediction: Do not directly predict "actions"
+This is the most important design principle of v0.5.
+Don't:
+Seeing someone reach out their hand
+↓
+Prediction: He must take the cup
+Instead, it should:
+Current State
+     ↓
+Possible Next States
+For example:
+F₁:
+Person → picks up Cup
+P = 0.61
+
+F₂:
+Person → points at Cup
+P = 0.24
+
+F₃:
+Person → turns away
+P = 0.15
+All three are temporary future assumptions.
+Here comes the next frame:
+hand → Cup
+So:
+F₁: 0.61 → 0.89
+F₂: 0.24 → 0.08
+F₃: 0.15 → 0.03
+The future space is gradually converging.
+2. Future State Graph
+We express the forecast as:
+Current State
+      │
+      ├────────→ Future A
+      │
+      ├────────→ Future B
+      │
+      └────────→ Future C
+Continue to expand:
+                    S₀
+              ┌──────┐
+              ↓      ↓      ↓
+             S₁A    S₁B    S₁C
+             / \      │      / \
+           S₂A S₂B   S₂C   S₂D S₂E
+This is what it is:
+Future State Graph
+Instead of a rigid forecast line.
+3. Trajectory
+Episode Memory already knows:
+look
+ ↓
+point
+ ↓
+speak
+ ↓
+Reach
+v0.5 started expressing it as:
+Trajectory T₀
+Then look for similar dynamics:
+T₀
+ ↓
+historical patterns
+ ↓
+possible continuations
+For example:
+Trajectory:
+look → point → reach
+Possible correspondence:
+Future:
+Grasp
+But it may also:
+Future:
+Withdraw
+Therefore, predictions still maintain a probability distribution.
+4. Intent Prediction
+Intents have now also shifted from "iding" to "predicting."
+For example:
+Current:
+Person looking at door
+Person walking toward door
+Hand approaching handle
+Can produce:
+Intent Hypothesis:
+
+open(Door)
+    0.76
+
+pass_through(Through)
+    0.17
+
+inspect(Door)
+    0.07
+Note:
+Intent ≠ Action。
+Just because the AI thinks someone might be ready to open the door doesn't mean it should do it for them.
+5. Expected Event
+v0.5 Additions:
+ExpectedEvent
+For example:
+Current:
+Robot approaching Cup
+
+Expected:
+hand_contact(Cup)
+If the next moment really happens:
+hand_contact(Cup)
+So:
+prediction = confirmed
+If something completely different happens:
+Person pulls Cup away
+So:
+prediction = violated
+This mechanism is very important.
+Because AI can continuously compare:
+Prediction
+vs
+Reality
+This continuously improves its own world model.
+6. Prediction Error
+Definition:
+Prediction Error =
+Expected State - Observed State
+For example:
+Prediction:
+Person → walks forward
+
+Reality:
+Person → stops
+
+Error:
+High
+At this point, the system simply said:
+"I was wrong."
+Instead, it analyzes:
+Why?
+
+New Event:
+obstacle detected
+
+Therefore:
+prediction divergence explained
+So:
+World Model Update
+7. Surprise Event
+Some events cannot be explained by current forecasts.
+For example:
+Prediction:
+Person continues walking
+
+Suddenly:
+Person if
+System Generation:
+Unexpected Event
+And improve:
+Observation Priority
+That is:
+The world undergoes changes the model did not anticipate, immediately increasing perception and reasoning resources.
+This will become a very important mechanism for future embodied AI.
+8. Attention Reallocation
+v0.5 can start dynamically adjusting perception resources:
+Prediction stable
+     ↓
+normal sensing
+If:
+Prediction Error ↑
+Then:
+camera resolution ↑
+audio analysis ↑
+depth sampling ↑
+tracking frequency ↑
+If you still can't explain:
+request additional observation
+This actually forms:
+Predict → Observe → Compare → Reallocate
+Not all sensors running at maximum power all the time.
+This is especially valuable for architectures like NeuroQuantis, which emphasize energy efficiency.
+9. Multimodal forecasting
+The real strength lies here.
+Assumption:
+Visuals:
+Person reaches door
+
+Sound:
+Door handle sound
+
+Body:
+Person orientation → Door
+
+Environment:
+Door currently closed
+The system can be formed by:
+Future:
+Open by →
+P = 0.88
+If the sound suddenly becomes:
+door lock mechanism
+Predictions change immediately:
+Door open
+0.88 → 0.34
+
+Door remains closed
+0.12 → 0.66
+So the future is not determined by any single model.
+Instead:
+Audio
+Vision
+Body
+Gaze
+Environment
+History
+        ↓
+Future State Distribution
+10. Prediction Schema
+Official Membership:
+{
+  "prediction_id": "pred_0042",
+
+  "source_state": "state_981",
+
+  "horizon": {
+    "min": 0.5,
+    "max": 3.0,
+    "unit": "seconds"
+  },
+
+  "hypotheses": [
+    {
+      "event": "grasp",
+      "target": "cup_07",
+      "probability": 0.71
+    },
+    {
+      "event": "withdraw",
+      "target": "cup_07",
+      "probability": 0.18
+    },
+    {
+      "event": "turn_away",
+      "probability": 0.11
+    }
+  ],
+
+  "evidence": [
+    "state_981",
+    "episode_204"
+  ],
+
+  "uncertainty": 0.21
+}
+11. Multi-time scale forecasting
+The future cannot have only one time window.
+We can define:
+Immediate
+0 ~ 1 sec
+
+Short
+1 ~ 10 sec
+
+Near
+10 sec ~ 1 min
+
+Episode
+1 ~ 10 min
+
+Activity
+10 min+
+For example:
+Immediate:
+hand contacts cup
+
+Short:
+cup transferred
+
+Near:
+person leaves table
+
+Episode:
+interaction completed
+Different forecasts do not overlap each other.
+12. Prediction 与 Action 分离
+This must be maintained.
+Prediction
+    ↓
+Possible Futures
+    ↓
+Decision Layer
+    ↓
+Action
+No
+Prediction
+    ↓
+automatic action
+For example:
+Prediction:
+Person may cross road
+This does not mean the robot moves immediately.
+It also considers:
+safety
+task
+rules
+environment
+user intent
+confidence
+Only then can you enter the Action Layer
+v0.5 Complete closed loop
+                    REAL WORLD
+                         │
+                         ↓
+                  MULTIMODAL SENSE
+                         │
+                         ↓
+                      EVIDENCE
+                         │
+                         ↓
+                       EVENT
+                         │
+                         ↓
+                       STATE
+                         │
+                         ↓
+                      EPISODE
+                         │
+                         ↓
+                    TRAJECTORY
+                         │
+                         ↓
+              ┌────────────────────┐
+              │ FUTURE STATE GRAPH │
+              └─────────┬──────────┘
+                        ↓
+                MULTIPLE HYPOTHESES
+                        │
+              ┌─────────┴─────────┐
+              ↓                   ↓
+        EXPECTED EVENT       INTENT HYPOTHESIS
+              │                   │
+              └─────────┘
+                        ↓
+                 OBSERVE REALITY
+                        ↓
+              ┌─────────┐
+              ↓                   ↓
+          MATCHED              DIVERGED
+              │                   │
+              ↓                   ↓
+        CONFIRM MODEL       PREDICTION ERROR
+                                  ↓
+                         ATTENTION REALLOCATION
+                                  ↓
+                            NEW OBSERVATION
+                                  ↺
+The core leap of v0.5
+"What did I see?"
+Developed to:
+"What just happened?"
+And then:
+"Based on current developments, what might happen next?"
+But what really matters is the last point:
+It always retains openness to the future.
+It's not about making the future an answer, but maintaining a Future State Distribution that is constantly being adjusted by reality  
+Active Perception / World Inquiry（主动感知 / 世界询问层）。 
+The key changes in this edition are:
+v0.5: AI can predict what happens in the world.
+v0.6: AI begins to decide what to see, hear, and confirm in order to understand the world.
+It is no longer just a passive sensor collection but forms a true "perception closed loop." 
+REAL WORLD
+    ↓
+MULTIMODAL SENSE
+    ↓
+EVIDENCE
+    ↓
+EVENT
+    ↓
+STATE
+    ↓
+EPISODE
+    ↓
+TRAJECTORY
+    ↓
+FUTURE STATE GRAPH
+    ↓
+MULTIPLE HYPOTHESES
+    ↓
+┌───────────────┐
+│      ACTIVE PERCEPTION      │
+│                              │
+│  Where is uncertainty?       │
+│  What could resolve it?      │
+│  Which observation is best?  │
+└──────────────┘
+               ↓
+       OBSERVATION REQUEST
+               ↓
+     SENSOR / BODY / HUMAN
+               ↓
+        NEW OBSERVATION
+               ↓
+            EVIDENCE
+               ↓
+        STATE UPDATE
+               ↓
+          v0.5 LOOP
+1. 新增核心对象：Uncertainty Field
+v0.6 no longer just saves
+World State
+Instead, it maintains the following simultaneously:
+World State
++
+Uncertainty
++
+Hypotheses
+For example:
+Person-07
+├─ location: 2.3m       confidence 0.96
+├─ speaking: true       confidence 0.99
+├─ looking_at: Cup-02   confidence 0.61
+├─ intention:
+│    ├─ request_cup     0.52
+│    ├─ pointing        0.31
+│    └─ unknown         0.17
+└─ uncertainty:
+     ├─ target_identity  0.38
+     └─ intention        0.48
+This is very important:
+Uncertainty is not a mistake.
+It itself is the state of the World Model.
+2. Observation Request
+AI has possessed for the first time:
+"What information do I need to get now?"
+This object.
+{
+  "request_id": "OBS-000184",
+  "target": "Person-07",
+  "question": "What is Person-07 looking at?",
+  "modality": [
+    "vision",
+    "gaze",
+    "body_pose"
+  ],
+  "region": {
+    "x": 0.62,
+    "y": 0.44,
+    "radius": 0.18
+  },
+  "time_window": "0-800ms",
+  "expected_hypotheses": [
+    "Cup-02",
+    "Door-01",
+    "Robot-01",
+    "Unknown"
+  ],
+  "expected_information_gain": 0.81,
+  "cost": 0.12,
+  "urgency": 0.67
+}
+Therefore, it is no longer just:
+Sense → Understand
+And it becomes:
+Sense
+ ↓
+Understand
+ ↓
+Uncertainty
+ ↓
+Ask
+ ↓
+Sense Again
+3. Information Gain Engine
+This is the core of v0.6.
+The system faces multiple possible observations:
+A: Zoom in on the character's face
+B: Track eye direction
+C: Observe the hands
+D: Rotate the camera
+E: Use microphone to position
+F: Ask humans
+They won't simply choose the "strongest sensor."
+Instead, calculate:
+Observation Value
+=
+Expected Information Gain
+÷
+Observation Cost
+Furthermore:
+Score =
+Information Gain
+× Relevance
+× Urgency
+× Temporal Value
+÷ Cost
+So the system may discover:
+Zoom Face
+Information Gain = 0.21
+Cost             = 0.43
+
+Track Gaze
+Information Gain = 0.78
+Cost             = 0.12
+
+Observe Hand
+Information Gain = 0.64
+Cost             = 0.19
+So:
+SELECT → Track Gaze
+Not because "eyes are more important," but because:
+It is most likely to change the current world model.
+4. Candidate Observation Graph
+v0.6 should not generate only one observation action.
+Instead, the following should be established:
+Current Uncertainty
+        ↓
+Observation Candidates
+        ↓
+      Graph
+For example:
+                ┌─ Camera Zoom
+                │
+Uncertainty ────┼─ Gaze Tracking ★
+                │
+                ├─ Hand Tracking
+                │
+                ├─ Audio Localization
+                │
+                └─ Human Query
+Each candidate node has:
+expected_gain
+cost
+latency
+reliability
+coverage
+reversibility
+Final selection:
+argmax ObservationUtility
+5. Active Sensor Control
+Thus, for the first time, vision, hearing, and body were unified.
+Vision
+look_at(target)
+zoom(region)
+track(face)
+track(hand)
+track_object
+increase_frame_rate
+change_camera_angle
+depth_focus(region)
+Audio
+beamform(direction)
+focus_source
+track_speaker
+increase_sampling_resolution
+listen_for_event
+separate_source
+Embodied
+If AI has a body:
+turn_head(direction)
+move_camera
+step_closer
+change_position
+inspect_object
+Here is a key distinction:
+ACTION
+And:
+PERCEPTION ACTION
+They cannot be confused together.
+For example:
+Pick up a cup
+It is a task Action.
+And:
+Move the camera to observe the bottom of the cup
+是 Perception Action。
+The latter's goal is not to change the world, but to:
+Reducing the unknown about the world.
+6. Human Inquiry
+v0.6 also allows a special sensor:
+HUMAN
+When the machine's observation cost is too high, it can directly ask the person.
+For example:
+Hypothesis:
+A = User wants to take the cup 0.44
+B = User wants to take the phone 0.39
+C = Other 0.17
+The system can determine:
+Visual observation continues:
+gain = 0.23
+cost = 0.42
+
+Inquiry:
+gain = 0.91
+cost = 0.08
+So:
+ASK:
+"Do you want a cup or a phone?"
+But only ask when the information is valuable enough.
+Therefore:
+Prompt is not the default policy.
+它只是 Active Perception 的一种 observation channel。
+7. Observation → Evidence
+Here, we continue to uphold our previous core principles:
+Observation ≠ Truth
+For example, when AI rotates the camera, it sees:
+Hand → Cup
+It cannot be written directly:
+Intent = Take Cup
+Instead:
+Observation
+    ↓
+Evidence
+    ↓
+Hypothesis Update
+    ↓
+State Update
+    ↓
+Intent Update
+For example:
+Evidence:
+Person-07 hand trajectory intersects Cup-02
+
+Evidence confidence:
+0.93
+
+Intent hypotheses:
+Take Cup     0.71 → 0.86
+Point Cup    0.19 → 0.09
+Other        0.10 → 0.05
+This keeps the entire system in an explainable chain of evidence.
+8. Prediction Error → Active Perception
+Here, v0.5 and v0.6 are truly connected.
+v0.5：
+Predict
+ ↓
+Observe
+ ↓
+Compare
+ ↓
+Prediction Error
+v0.6：
+Prediction Error
+       ↓
+Uncertainty Increase
+       ↓
+Generate Observation Candidates
+       ↓
+Select Best Observation
+       ↓
+Observe
+       ↓
+Update World Model
+So:
+Prediction Error is more than just "discovering a prediction was wrong."
+It will now directly change:
+Next step is perception strategy.
+9. A complete example
+Reality:
+A person walked into the room.
+
+Person-01 detected
+Continue:
+Person-01 → walking
+Person-01 → looking toward table
+v0.5 Prediction:
+Possible Future:
+
+A → approach table       0.54
+B → sit down             0.27
+C → turn toward robot    0.19
+At this point, it is observed:
+Person changes direction
+Forecast errors are rising.
+Starting v0.6:
+UNCERTAINTY ↑
+Candidates:
+Observe gaze       gain 0.76
+Track hands        gain 0.62
+Audio localization gain 0.31
+Wait               gain 0.08
+Options:
+TRACK GAZE
+Results:
+gaze → Cup-02
+Further observation:
+hand → Cup-02
+So:
+Intent hypothesis:
+
+take_cup = 0.91
+World Model Update:
+Person-01
+├─ walking
+├─ approaching_table
+├─ looking_at Cup-02
+├─ reaching_for Cup-02
+└─ intent hypothesis: take_cup
+There is no step in the entire process that is:
+"The model guessed it, so it just treated it as fact."
+Guess
+→ Proactively obtain evidence
+→ Correction
+→ Observe again
+→ Fix again
+v0.6 Complete closed loop
+Now we can formally write the entire system as:
+                    REAL WORLD
+                        │
+                        ▼
+              MULTIMODAL SENSING
+                        │
+                        ▼
+                     EVIDENCE
+                        │
+                        ▼
+                      EVENT
+                        │
+                        ▼
+                      STATE
+                        │
+                        ▼
+                    EPISODE
+                        │
+                        ▼
+                   TRAJECTORY
+                        │
+                        ▼
+              FUTURE STATE GRAPH
+                        │
+                        ▼
+              MULTIPLE HYPOTHESES
+                        │
+                        ▼
+                 UNCERTAINTY MAP
+                        │
+                        ▼
+           OBSERVATION CANDIDATE GRAPH
+                        │
+                        ▼
+              INFORMATION GAIN
+                        │
+                        ▼
+              OBSERVATION REQUEST
+                        │
+          ┌──────────────┐
+          ▼             ▼             ▼
+       CAMERA         AUDIO         HUMAN
+          │             │             │
+          └──────────────┘
+                        ▼
+                 NEW OBSERVATION
+                        │
+                        ▼
+                     EVIDENCE
+                        │
+                        ▼
+                 WORLD STATE UPDATE
+                        │
+                        ▼
+                PREDICTION ERROR
+                        │
+                        └──────────→ ACTIVE PERCEPTION
+11. v0.6 The most important new ability
+At this point, a fundamental change has occurred:
+v0.1
+Heard / Saw
+v0.2
+Understand events
+v0.3
+Forming a world state
+v0.4
+Understand continuous processes
+v0.5
+Predicting the next step of the world
+v0.6
+Proactively decide how to understand the world
+So it begins to have a very critical closed loop:
+It's not "the world giving AI information," but AI actively searching for missing information based on the current state of the world.
+v0.6 Core Data Relationships
+WorldState
+    │
+    ├── Uncertainty
+    │
+    ├── Hypotheses
+    │
+    └── Prediction
+            │
+            ▼
+     ObservationNeed
+            │
+            ▼
+     ObservationRequest
+            │
+            ▼
+     PerceptionAction
+            │
+            ▼
+       Observation
+            │
+            ▼
+         Evidence
+            │
+            ▼
+      State Transition
+v0.7：Active World Modeling / Counterfactual Exploration（主动世界建模 / 反事实探索）。 
+v0.6 addresses:
+"What should I observe now?"
+v0.7 One step further:
+"If I observe, wait, move, ask, or take different actions, how might the world unfold?"
+Thus, MWS began moving from active perception to  active exploration of the world model 
+v0.7 Core Architecture
+                    REAL WORLD
+                         │
+                         ▼
+                 MULTIMODAL SENSE
+                         │
+                         ▼
+                      EVIDENCE
+                         │
+                         ▼
+                 WORLD STATE vN
+                         │
+             ┌───────────┐
+             ▼                       ▼
+        PREDICTION              UNCERTAINTY
+             │                       │
+             └───────────┘
+                         ▼
+                EXPLORATION ENGINE
+                         │
+             ┌────────────┐
+             ▼           ▼            ▼
+        OBSERVE       WAIT         ACT
+             │           │            │
+             └────────────┘
+                         ▼
+                COUNTERFACTUAL
+                   WORLD MODEL
+                         │
+                         ▼
+                FUTURE TRAJECTORIES
+                         │
+                         ▼
+                OUTCOME EVALUATION
+                         │
+                         ▼
+                 SELECT PATH
+                         │
+                         ▼
+                  REAL ACTION
+                         │
+                         ▼
+                 NEW WORLD STATE
+
+1. 从 Observation 到 Exploration
+v0.6：
+Uncertainty
+    ↓
+What should I observe?
+v0.7：
+Uncertainty
+    ↓
+What could I do to resolve it?
+    ↓
+What would happen under each option?
+Therefore, candidates are no longer just:
+Camera Zoom
+Gaze Tracking
+Audio Focus
+Ask Human
+And extended to:
+OBSERVE
+WAIT
+MOVE
+ASK
+INTERACT
+ACT
+But there is still a key principle here:
+Predicting the consequences of an action does not mean carrying out it.
+2. Counterfactual World Model
+Introduced in v0.7:
+Counterfactual Branch
+Namely:
+What would happen to the world if X happened?
+For example, currently:
+Person-01
+    ↓
+looking_at Cup-02
+The system can generate:
+Branch A
+Person reaches Cup
+    ↓
+Cup grasped
+
+Branch B
+Person turns away
+    ↓
+Cup remains
+
+Branch C
+Robot approaches Cup
+    ↓
+Person changes trajectory
+
+Branch D
+Ask person
+    ↓
+Intent becomes explicit
+These are:
+Internal simulation of the model.
+It hasn't happened in the real world yet.
+3. Future Trajectory Tree
+v0.5 已经有 Future State Graph。
+v0.7 upgraded it to:
+Future Trajectory Graph
+The difference is:
+v0.5：
+Now
+ ├─ A 60%
+ ├─ B 25%
+ └─ C 15%
+v0.7：
+Current State
+│
+├── Observe
+│    ├── A
+│    │   ├── A1
+│    │   └── A2
+│    └── B
+│
+├── Wait
+│    ├── C
+│ └── D
+│
+├── Ask
+│ └── AND
+│
+└── Act
+     ├── F
+     └── G
+So the system began to compare:
+Path
+→ Future Status
+→ Changes in uncertainty
+→ Task-related results
+→ Resource costs
+4. Exploration Value
+v0.7 requires a new core amount:
+Exploration Value
+It's not simply about pursuing the "most likely."
+Instead, he evaluated:
+Explore value
+=
+Information revenue
++
+Future Returns
++
+Uncertainty is reduced
++
+Model improvement value
+-
+Time cost
+-
+Calculate the cost
+-
+Action costs
+Therefore, a path with only a 30% probability may be more worth exploring than an 80% one.
+For example:
+Path A
+Probability       0.80
+Information Gain  0.10
+Cost              0.20
+
+Path B
+Probability       0.35
+Information Gain  0.82
+Cost              0.15
+The system may choose to:
+Path B
+Because it can significantly change the subsequent world model.
+This is what comes from:
+prediction
+Turning:
+exploration。 
+5. Epistemic vs World Action
+An important distinction must be added here.
+Epistemic Action
+To learn more:
+Look
+Listen
+Observe closely
+Inquiry
+Change your viewing angle
+World Action
+To change reality:
+Grab something
+Move objects
+Open the door
+and handed over the east and west
+Perform tasks
+Therefore:
+Action
+├── Epistemic Action
+└── World Action
+Both may impact the world, but with different purposes.
+This will become a very important foundation for future embodied AI.
+6. Belief State
+Official introduction of v0.7:
+Belief State
+Note:
+Belief State ≠ World State
+World State：
+Currently, the model considers reality to be
+Belief State：
+The model thinks reality might be what it might be
+For example:
+WORLD STATE
+
+Person-01
+location = 2.4m
+At the same time:
+BELIEF STATE
+
+Intent:
+take_cup      0.58
+ask_robot      0.27
+leave_room     0.15
+This way, you won't include:
+"I think"
+Mistakenly written as:
+"The reality is"
+7. Belief Revision
+Every time new evidence enters:
+Old Belief
+    ↓
+New Evidence
+    ↓
+Likelihood Update
+    ↓
+New Belief
+For example:
+After
+
+take_cup     0.83
+ask_robot    0.11
+leave_room   0.06
+But not directly:
+Intent = take_cup
+Until there is enough evidence.
+8. Model Disagreement
+v0.7 should also allow:
+World Model A
+World Model B
+World Model C
+Existing simultaneously.
+For example, visual models:
+Cup
+0.76
+Language Models:
+Bottle
+0.63
+Action model:
+Unknown object
+0.51
+You shouldn't be forced to pick one immediately.
+Instead:
+CONFLICTED BELIEF
+Then enter in:
+Exploration
+    ↓
+Which observation best separates A/B/C?
+This is fully integrated with Active Perception in v0.6.
+9. Model-Based Inquiry
+A new system loop can now be defined:
+WORLD STATE
+    ↓
+BELIEF STATE
+    ↓
+MULTIPLE POSSIBLE MODELS
+    ↓
+COUNTERFACTUAL SIMULATION
+    ↓
+CANDIDATE TRAJECTORIES
+    ↓
+EXPLORATION VALUE
+    ↓
+SELECT OBSERVATION / ACTION
+    ↓
+REAL WORLD
+    ↓
+NEW EVIDENCE
+    ↓
+BELIEF REVISION
+    ↓
+MODEL UPDATE
+This is already very close to the core closed loop of the modern world model system.
+10. A complete example
+Reality:
+Person-01
+Standing by the table
+Looking at the robot
+Place your hand on the table
+Current:
+Intent hypotheses
+
+ask_robot     0.46
+take_cup      0.37
+leave         0.17
+v0.6 Questions:
+What should be observed?
+v0.7 further simulates:
+Branch A
+Track Gaze
+    ↓
+gaze → robot
+    ↓
+speech begins
+    ↓
+ask_robot ↑
+Branch B
+Track Hand
+    ↓
+hand → cup
+    ↓
+reach
+    ↓
+take_cup ↑
+Branch C
+Wait 1 sec
+    ↓
+movement direction becomes clear
+Branch D
+Ask:
+"Do you need my help?"
+System Comparison:
+              Info Gain   Cost   Latency
+Gaze             0.71     0.12     low
+Hand             0.68     0.15     low
+Wait             0.51     0.02     low
+Ask              0.91     0.08     medium
+So you might choose:
+ASK
+But here, an important change has emerged:
+The system does more than just choose how to observe.
+It has already been compared to:
+Observe the world, wait for the world, ask the world, change one's position, and interact with the world.
+This is Exploration.
+11. v0.7 Data Structures
+Officially joining:
+{
+  "exploration_id": "EXP-00042",
+  "source_state": "WORLD-1842",
+  "belief_state": "BELIEF-921",
+  "candidates": [
+    {
+      "type": "observe",
+      "action": "track_gaze",
+      "expected_information_gain": 0.71
+    },
+    {
+      "type": "observe",
+      "action": "track_hand",
+      "expected_information_gain": 0.68
+    },
+    {
+      "type": "wait",
+      "duration": 1.0,
+      "expected_information_gain": 0.51
+    },
+    {
+      "type": "ask",
+      "question": "Can I help?",
+      "expected_information_gain": 0.91
+    }
+  ],
+  "selected": "ask",
+  "predicted_outcomes": [],
+  "actual_outcome": null
+}
+Then reality comes back to the scene:
+actual_outcome
+System Comparison:
+Predicted Outcome
+        ↕
+Actual Outcome
+Forming a new one:
+Model Error
+So v0.7 responded again:
+Prediction
++
+Active Perception
++
+World Model
+12. v0.7 complete architecture
+                         REAL WORLD
+                              │
+                              ▼
+                     MULTIMODAL SENSE
+                              │
+                              ▼
+                          EVIDENCE
+                              │
+                              ▼
+                           EVENTS
+                              │
+                              ▼
+                       WORLD STATE
+                              │
+                 ┌─────────────┐
+                 ▼                         ▼
+           EPISODE MEMORY            BELIEF STATE
+                 │                         │
+                 ▼                         ▼
+            TRAJECTORY              MULTIPLE MODELS
+                 │                         │
+                 └─────────────┘
+                              ▼
+                    FUTURE STATE GRAPH
+                              │
+                              ▼
+                 COUNTERFACTUAL SIMULATION
+                              │
+                              ▼
+                  EXPLORATION CANDIDATES
+                              │
+              ┌───────────────┼───────────────┐
+              ▼               ▼               ▼
+           OBSERVE           WAIT            ACT
+              │               │               │
+              ├───────────────┼───────────────┤
+              ▼               ▼               ▼
+          EPISTEMIC       TEMPORAL         WORLD
+           ACTION          ACTION          ACTION
+              │               │               │
+              └───────────────┼───────────────┘
+                              ▼
+                    EXPLORATION VALUE
+                              │
+                              ▼
+                     SELECTED PATH
+                              │
+                              ▼
+                         REAL WORLD
+                              │
+                              ▼
+                       NEW EVIDENCE
+                              │
+                              ▼
+                      BELIEF REVISION
+                              │
+                              ▼
+                       MODEL UPDATE
+                              │
+                              └──────────────→ LOOP
+A very clear gradient has emerged in the evolution of the system
+v0.1  Sense
+      ↓
+v0.2  Event
+      ↓
+v0.3  State
+      ↓
+v0.4  Episode
+      ↓
+v0.5  Prediction
+      ↓
+v0.6  Active Perception
+      ↓
+v0.7  Exploration
+So the core of v0.7 is not "adding a module." 
+Instead, it was formed for the first time:
+World Model → Counterfactuals → Exploration → Reality → Model Update
+This means they have begun to possess a very critical capability:
+It can improve its model of reality through purposeful interaction.
+v0.8：World Model Learning / Self-Improving Model（世界模型学习与自我改进）。 
+This edition advances MWS from active exploration to continuous learning of the model.
+v0.6, the system decides what to observe next.
+v0.7, the system simulates the possible outcomes of different exploration paths.
+In v0.8, the system began learning the patterns of world change from prediction errors, real interaction results, and long-term event sequences, and adjusted its model accordingly.
+The key is not just to make predictions more accurate, but to enable the system to identify: whether a single misjudgment, a systematic bias in a model, or the original model can no longer adequately describe the changes happening.
+1. Overall Architecture of v0.8
+                    REAL WORLD
+                         │
+                         ▼
+                 MULTIMODAL SENSE
+                         │
+                         ▼
+                      EVIDENCE
+                         │
+                         ▼
+                 EVENT / STATE
+                         │
+                         ▼
+                   EPISODE MEMORY
+                         │
+                         ▼
+                  PREDICTION ENGINE
+                         │
+                         ▼
+                EXPLORATION ENGINE
+                         │
+                         ▼
+                  REAL INTERACTION
+                         │
+                         ▼
+                   ACTUAL OUTCOME
+                         │
+             ┌────────────┐
+             ▼                       ▼
+      PREDICTION ERROR         OUTCOME MEMORY
+             │                       │
+             └────────────┘
+                         ▼
+                  LEARNING ENGINE
+                         │
+          ┌───────────────┐
+          ▼              ▼              ▼
+     MODEL UPDATE   RULE DISCOVERY   DRIFT DETECTION
+          │              │              │
+          └───────────────┘
+                         ▼
+                  MODEL EVALUATION
+                         │
+                         ▼
+                 WORLD MODEL vN+1
+                         │
+                         ▼
+               FUTURE PREDICTION
+                         │
+                         └───────→ LOOP
+Here is a fundamental principle:
+New evidence can change the system's understanding of the world, but it should not automatically overwrite past evidence.
+What happened in the past, how the system understood it then, and how it understands it now—should be able to be traced separately.
+二、核心模块：World Model Learning Engine
+v0.8 added five new core modules.
+Module	Responsibilities	Core issue
+Prediction Error Analyzer	Analyze the difference between predictions and reality	Where did he go wrong?
+Experience Replay	Replay past events and interactions	Has this situation occurred in the past?
+Rule Discovery	Discover recurring patterns of change	Are there previously unknown patterns?
+Model Adaptation	Modify model parameters, structure, or scope	How should the model be updated?
+Model Evaluation	Validate the updated model	Is the new model really better?
+These five modules are not simple serial pipelines.
+For example, a prediction error may require re-examining sensor evidence without needing to train the model. Another scenario may require relearning the object's movement patterns.
+Therefore, the learning engine must first determine which layer needs to be changed.
+3. Prediction Error: From detecting the error to locating the cause
+v0.7 has been able to compare predicted results with actual results.
+v0.8 Further classification of errors.
+PREDICTION ERROR
+       │
+       ├── E1: Observation Error
+       │ Sensor observations are inaccurate or incomplete
+       │
+       ├── E2: State Estimation Error
+       │ The current state of the world is estimated to be inaccurate
+       │
+       ├── E3: Transition Model Error
+       │ Mispredictions about how the state will change
+       │
+       ├── E4: Intent Prediction Error
+       │ Incorrect inference about the subject's intent
+       │
+       ├── E5: Causal Model Error
+       │ The assumption about the relationship between factors is invalid
+       │
+       └── E6: Distribution Shift
+               The current environment is clearly different from historical experience
+Example: Robot predicts cup movement
+The system observed:
+Cup-02
+Position: (0.4, 0.2, 0.8)
+Velocity: approaching zero
+One second after the model predicts:
+Position: (0.4, 0.2, 0.8)
+The actual observations were:
+Position: (0.6, 0.2, 0.8)
+The system should not immediately conclude that the motion model has failed.
+It needs to be checked:
+1.	Is the camera moving?
+2.	Has depth estimation changed?
+3.	Is there an external force acting on the cup?
+4.	Is the cup's motion model not suitable for the current situation?
+Eventually, you might find that the cup was touched by a moving object on the table.
+What needs to be updated is the object-to-object interaction model, rather than simply adjusting the cup's speed prediction parameters.
+This is the value of error localization.
+4. Experience Replay: Re-engage the past in learning
+v0.8 connects v0.4 Episode Memory to v0.7 Exploration Memory.
+Memory is no longer just an answer:
+What happened before?
+It can also help answer the question:
+Which past experiences can test current models?
+New learning data structure:
+Experience Record
+├── experience_id
+├── timestamp
+├── initial_world_state
+├── observations
+├── events
+├── actions
+├── predicted_outcomes
+├── actual_outcomes
+├── prediction_errors
+├── model_version
+└── evidence_references
+For example, robots observed the movement of cups in different rooms.
+Episode-001: The cup is gently pushed
+Episode-018: The cup is pushed by a significant external force
+Episode-046: The cup moves on a tilted surface
+Episode-073: The cup is bumped by another object
+The system can reanalyze these episodes to find commonalities that current models cannot explain.
+Replay does not mean repeating all the training data
+Experience can be selected based on the following factors:
+•	Relevance to the current scenario
+•	Whether there is a large prediction error
+•	Whether it can distinguish competing models
+•	Whether conditions that were previously not covered are included
+•	Data quality and source reliability
+This allows for long-term experience and avoids replaying the entire memory bank with every update.
+5. Rule Discovery: Discovering patterns from sequences of events
+This is one of the key upgrades in v0.8.
+The system should not only remember specific events but should also be able to propose new pattern hypotheses from multiple events.
+For example:
+Observation 1: The character reaches out, and the cup then moves
+Observation 2: The character changes grip position, and the cup spins
+Observation 3: The character relaxes their grip, and the cup stops moving
+The system can propose:
+Hypothesis H-17:
+
+Cup motion is associated with
+the person's hand movement and grip.
+Note that this is still a law assumption, not a proven law of causality.
+Next, the system needs to judge:
+•	Are these related phenomena recurring?
+•	Are there other reasonable explanations?
+•	Does it still hold true in different environments?
+•	Is there any evidence contradicting this hypothesis?
+•	Is a new observation or experiment needed?
+The patterns discovered can be divided into three categories:
+Type	Content	Example
+Statistical patterns	Relationships that appear repeatedly between variables	When the hand moves, the cup is more likely to move
+Dynamic patterns	Patterns of state changes over time	When an object is subjected to force, it displaces
+Causal hypothesis	A certain factor may lead to a certain change	Applying force with your hands causes the cup to move
+The system cannot upgrade statistical patterns to causal relationships based solely on chronological order or correlation.
+To determine causality, additional evidence, control conditions, or well-designed interventions are needed.
+6. Model Adaptation: How exactly does the model change?
+Not all learning requires retraining the entire world model.
+v0.8 divides model updates into four methods.
+A. Parameter Update
+Suitable for situations where the model structure is basically correct but parameter estimates are inaccurate.
+Old:
+Predicted acceleration = 0.10
+
+Observed:
+Acceleration = 0.18
+
+Action:
+Update parameter estimates
+B. Representation Update
+Applicable to systems that discover that existing features cannot adequately describe reality.
+For example, the original model only tracked the position and speed of objects, but later found that gripping state is also important for predicting motion.
+Before:
+Object = Position + Velocity
+
+After:
+Object = Position
+       + Velocity
+       + Contact State
+       + Applied Force Estimate
+C. Structural Update
+Applicable to the original model lacking important relationships.
+For example, what used to predict the motion of a single object later required explicit modeling of collisions and contacts between multiple objects.
+Single-Object Dynamics
+          ↓
+Interaction-Aware Dynamics
+D. Model Scope Update
+Applicable to the original model only under specific conditions.
+For example:
+Model A:
+Valid on flat surfaces
+
+New evidence:
+Model A fails on inclined surfaces
+The system can establish applicable scopes for different conditions rather than completely deleting the original model.
+Model A
+├── Valid: flat surface
+└── Unverified: inclined surface
+
+Model B
+├── Valid: inclined surface
+└── Evidence: limited
+The goal of v0.8 is not to have a single model explain everything, but to let the system know what existing models can and cannot explain, and when new models are needed.
+7. Model Versioning: Preserves the model's evolutionary trajectory
+Every significant model change generates a new version.
+WORLD MODEL
+│
+├── WM-1.0
+│ └── Basic object motion model
+│
+├── WM-1.1
+│ └── Revised speed estimates
+│
+├── WM-1.2
+│ └── Join contact state
+│
+├── WM-1.3
+│ └── Adding interactions between objects
+│
+└── World Cup 2.0
+     └── Reorganize dynamic relationship models
+Each version should record:
+Model Version
+├── parent_version
+├── changes
+├── supporting_evidence
+├── known_limitations
+├── evaluation_results
+├── affected_predictions
+└── rollback_reference
+Here, versioned updates are used instead of directly overwriting old models.
+This allows you to compare effects across different versions, identify causes of performance degradation, and restore to previous versions if necessary.
+Note: Restoring a model version does not mean undoing actions that have already occurred in the real world. They belong to different operational layers 
+8. Model Evaluation: Is the new model really better?
+This is an indispensable part of the self-improvement closed loop.
+After the model proposes an update, it cannot be considered successful just because it explained a previous error.
+It requires independent verification.
+NEW MODEL CANDIDATE
+        │
+        ▼
+HISTORICAL REPLAY
+        │
+        ▼
+HELD-OUT EVALUATION
+        │
+        ▼
+CONDITION-SPECIFIC TESTS
+        │
+        ▼
+COMPARE WITH PREVIOUS MODEL
+        │
+        ├── Better → Promote
+        │
+        ├── Mixed  → Conditional Use
+        │
+        └── Worse  → Reject / Roll Back
+Assessment indicators may include:
+Indicators	Uses
+Prediction Error	Measure forecast bias
+Calibration	Check whether the confidence level matches the actual accuracy
+Generalization	Check performance in the new environment
+Robustness	Check how it performs under noise, obstruction, and environmental changes
+Coverage	Check the situations the model can effectively handle
+Computational Cost	Measure the resource overhead of reasoning and updates
+Uncertainty Quality	Check whether the model can correctly represent the unknown
+Different models may have their own strengths.
+For example:
+Model A:
+The accuracy of daily environment predictions is relatively high
+
+Model B:
+Performs more stably in unfamiliar environments
+The system can select the appropriate model based on the environment rather than forcibly declaring that one model is better in all cases.
+9. Drift Detection: Discover that the world is changing
+The world model cannot assume the environment remains unchanged forever.
+For example, the robot originally operated in a regular office, but later the environment became:
+•	Lighting conditions change
+•	The furniture was rearranged
+•	New personnel joined
+•	The way objects move changes
+•	The sensor gradually shifts
+v0.8 Added:
+Model Drift Detector
+Recent Prediction Errors
+          │
+          ▼
+Compare with Historical Baseline
+          │
+          ▼
+Detect Persistent Change
+          │
+          ├── Random Noise
+          ├── Sensor Drift
+          ├── Context Change
+          ├── New Dynamics
+          └── Unknown Shift
+The focus is on distinguishing random errors from persistent changes.
+A single error is usually insufficient to prove the failure of the world model; but if a certain type of prediction deviates continuously and the bias follows a consistent pattern, the model should be rechecked.
+The system can be maintained in parallel:
+Current Model
++
+Candidate Model
++
+Drift Evidence
+Once the new model has been fully validated in the relevant environment, decide whether to replace the old model or keep both and call them according to the scenario.
+10. Unified learning of data structures
+v0.8 can use the following objects to concatenate prediction, exploration, memory, and learning.
+{
+  "learning_id": "LEARN-000081",
+  "source_model_version": "WM-1.3",
+  "source_state_id": "WORLD-1842",
+  "experience_refs": [
+    "EPISODE-001",
+    "EPISODE-018",
+    "EPISODE-046"
+  ],
+  "prediction_error": {
+    "type": "transition_model_error",
+    "magnitude": 0.37,
+    "evidence_refs": [
+      "OBS-00931",
+      "OBS-00934"
+    ]
+  },
+  "candidate_update": {
+    "type": "structural_update",
+    "description": "Add object interaction dynamics",
+    "new_version": "WM-1.4"
+  },
+  "evaluation": {
+    "status": "pending",
+    "held_out_test": null,
+    "regression_test": null
+  },
+  "deployment_status": "candidate"
+}
+The value 0.37 is only an example and does not represent the actual running result.
+This structure clearly distinguishes:
+1.	Problem identified.
+2.	Propose model updates.
+3.	Verify the update.
+4.	Decide whether to adopt it.
+Proposing an update does not mean the update was successful, and validation passing does not mean the new model is applicable in all environments.
+11. How do MWS-1 v0.8 and v0.7 connect?
+v0.7 can already simulate multiple exploration paths.
+v0.8 Makes the true results of each path data the model learns.
+For example:
+v0.7
+
+Candidate A → 观察
+Candidate B → 等待
+Candidate C → 询问
+Candidate D → 交互
+After reality happened:
+Actual Outcome
+      │
+      ▼
+Compare with Predicted Outcomes
+      │
+      ▼
+Record Prediction Error
+      │
+      ▼
+Update Experience Memory
+      │
+      ▼
+Learn Which Model Assumptions Failed
+      │
+      ▼
+Evaluate Candidate Model
+      │
+      ▼
+Update World Model
+Here's another important difference:
+Unchosen exploration paths often do not actually occur as results.
+The system can estimate their possible outcomes through simulation, but cannot treat simulation results as real-world observations. To evaluate the true effects of different choices, subsequent observations, appropriate control designs, or other evidence supporting the conclusion are needed.
+This way, you can use both real experience and simulation results without confusing the two.
+12. Complete Architecture Diagram of v0.8
+                        REAL WORLD
+                             │
+                             ▼
+                    MULTIMODAL SENSE
+                             │
+                             ▼
+                          EVIDENCE
+                             │
+                             ▼
+                       EVENT / STATE
+                             │
+                             ▼
+                       EPISODE MEMORY
+                             │
+                             ▼
+                     WORLD MODEL vN
+                             │
+               ┌─────────────┴─────────────┐
+               ▼                           ▼
+          PREDICTION                 BELIEF STATE
+               │                           │
+               └─────────────┬─────────────┘
+                             ▼
+                    COUNTERFACTUAL MODEL
+                             │
+                             ▼
+                    EXPLORATION ENGINE
+                             │
+                             ▼
+                      REAL INTERACTION
+                             │
+                             ▼
+                       ACTUAL OUTCOME
+                             │
+                             ▼
+                     PREDICTION ERROR
+                             │
+                             ▼
+                     ERROR CLASSIFICATION
+                             │
+                             ▼
+                     EXPERIENCE REPLAY
+                             │
+                             ▼
+                      RULE DISCOVERY
+                             │
+                             ▼
+                      MODEL ADAPTATION
+                             │
+                             ▼
+                    CANDIDATE MODEL vN+1
+                             │
+                             ▼
+                      MODEL EVALUATION
+                             │
+                  ┌───────────┐
+                  ▼          ▼          ▼
+               PROMOTE    CONDITIONAL   REJECT
+                  │          │          │
+                  └───────────┘
+                             ▼
+                      ACTIVE MODEL SET
+                             │
+                             ▼
+                       FUTURE PREDICTION
+                             │
+                             └────────→ LOOP
+13. Completion Criteria for v0.8
+This version cannot be completed solely by "model capable of automatic training."
+It is recommended to pass at least the following tests:
+Test A: Error localization
+Artificially constructed sensor errors, state estimation errors, and dynamic model errors to check whether the system can distinguish different sources.
+Test B: Pattern discovery
+Using multiple interrelated episodes, check whether the system can produce testable patterns and preserve evidence that conflicts with hypotheses.
+Test C: Model update
+Add missing state variables or dynamic relationships to the model to check whether the updated model can improve predictions.
+Test D: Generalization ability
+Test new models in scenarios where they are not involved in training to prevent them from remembering only existing cases.
+Test E: Model degradation and recovery
+Allow new models to perform poorly in certain scenarios, verify whether the system can detect degradation, limit its applicability, and restore to the validated version.
+Test F: Unknown environment
+Introduce scenarios that were not previously covered to check whether the system can express uncertainty rather than forcibly output definitive answers.
+Only after passing these tests can the self-improvement closed loop of v0.8 be considered to have preliminary engineering credibility.
+Currently, this section provides architectural design and acceptance specifications, and no real training or testing has been performed yet.
+v0.9：Causal World Model（因果世界模型）。 
+The core of this version is to move MWS from learning the laws of change in the world to further modeling the causes, mechanisms of action, and possible outcomes after conditions change.
+v0.8 can already detect prediction errors, learn patterns, and update models.
+The problems to be solved in v0.9 are:
+Why did it happen? What caused the change? What would happen if one of the conditions was changed?
+We directly integrate causal inference into existing Event, State, Episode, Prediction, Exploration, and Model Learning without building a separate system.
+1. Overall Architecture of v0.9
+                      REAL WORLD
+                           │
+                           ▼
+                   MULTIMODAL SENSING
+                           │
+                           ▼
+                        EVIDENCE
+                           │
+                           ▼
+                     EVENT / STATE
+                           │
+                           ▼
+                     EPISODE MEMORY
+                           │
+                           ▼
+                    WORLD MODEL vN
+                           │
+              ┌─────────────┐
+              ▼                         ▼
+       OBSERVED PATTERNS          PREDICTION ERRORS
+              │                         │
+              └────────────┘
+                           ▼
+                   CAUSAL DISCOVERY
+                           │
+                           ▼
+                  CAUSAL HYPOTHESES
+                           │
+                           ▼
+                  CAUSAL WORLD MODEL
+                           │
+             ┌──────────────┐
+             ▼             ▼             ▼
+       MECHANISM       INTERVENTION   COUNTERFACTUAL
+       MODELING        EVALUATION     SIMULATION
+             │             │             │
+             └──────────────┘
+                           ▼
+                  CAUSAL PREDICTIONS
+                           │
+                           ▼
+                  EXPLORATION PLANNER
+                           │
+                           ▼
+                   OBSERVE / ACT
+                           │
+                           ▼
+                    REAL OUTCOME
+                           │
+                           ▼
+                  CAUSAL MODEL UPDATE
+                           │
+                           └──────→ LOOP
+The entire architecture continues to use v0.8's model version management, evidence traceability, and independent evaluation mechanisms.
+The key point of the new additions is not simply adding a "causal reasoning module," but enabling the system to clearly distinguish:
+•	Directly observed facts.
+•	Correlation inferred from observations.
+•	A causal hypothesis yet to be verified.
+•	Evidence obtained through intervention.
+•	Dependent on model assumptions to generate counterfactual results.
+These five types of information should not be confused.
+2. Core Upgrade: From Correlation to Causality
+Suppose you repeatedly observe in a room:
+Person-01 Reaching
+       ↓
+Cup-02 Mobile
+After multiple observations, the system found a high correlation between the two.
+But this still doesn't directly prove that reaching out causes the cup to move.
+Other explanations may exist:
+1.	The figure grabs the cup and moves it.
+2.	The tabletop is hit by other objects, causing the cup to move.
+3.	The camera moved, and the cup just seemed to change position.
+4.	Both the figure and the cup are influenced by a third factor.
+Therefore, v0.9 must establish a three-tier representation.
+Layer A：Observation
+What was actually observed?
+OBS-001
+hand_position changed
+
+OBS-002
+cup_position changed
+Layer B：Association
+Which changes often occur together?
+Association:
+hand_motion ↔ cup_motion
+
+Strength: 0.84
+Layer C：Causal Hypothesis
+What mechanisms might have caused the change?
+Hypothesis H-001:
+
+hand applies force to cup
+          ↓
+cup accelerates
+          ↓
+cup position changes
+The 0.84 score is just an example correlation score, not a real test result, nor does it represent causal probability.
+Principle of v0.9: Correlation can give rise to causal hypotheses, but cannot be confirmed by causality alone.
+3. Causal Graph: Bringing causal relationships into the world model
+v0.9 Introducing Core Objects:
+Causal Graph
+It is different from the State Graph in v0.3.
+The State Graph describes how the state changes.
+The Causal Graph describes which variables may affect which variables and the mechanisms through which these effects occur.
+For example:
+Person Hand Motion
+        │
+        ▼
+Physical Contact
+        │
+        ▼
+Applied Force
+        │
+        ▼
+Cup Acceleration
+        │
+        ▼
+Cup Velocity
+        │
+        ▼
+Cup Position
+At the same time, environmental variables also affect the outcome:
+Surface Friction ──────┐
+                       ▼
+Applied Force ──→ Cup Acceleration
+                       │
+Cup Mass ────────┘
+A more complete dynamic model can be written as:
+\[ S_{t+1}=f(S_t,A_t,E_t,\varepsilon_t) \]
+Where:
+•	\(S_t\): Current world status.
+•	\(A_t\): Action or intervention.
+•	\(E_t\): Environmental conditions.
+•	\(\varepsilon_t\): Perturbation not yet explained by the model.
+•	\(f\): The state transition mechanism learned by the system.
+Here, \(A_t\) can represent not only the robot's actions but also human actions, object interactions, or other events that affect the world.
+The model can further break down the state into multiple variables:
+\[ S_t=(X_t,V_t,C_t,F_t,\ldots) \]
+For example, position, speed, contact state, force estimation, etc.
+Thus, MWS no longer merely predicts "the cup may move," but instead tries to explain which states, actions, and environmental conditions the cup's movement is associated with.
+It should be noted that the arrows in the figure first represent the influence relationships proposed by the model. Only after appropriate identification criteria are met and sufficient evidence is obtained can it be interpreted as a credible causal relationship.
+4. Temporal Causality: Incorporating temporal order into causal inference
+Causality cannot ignore time.
+For example:
+t0: The cup is still
+t1: The character touches the cup
+T2: The cup starts to accelerate
+T3: The cup has shifted
+T4: Cup stops
+This process can be expressed as:
+Episode-208
+│
+├── Event-1: Cup stationary
+├── Event-2: Hand contacts cup
+├── Event-3: Cup accelerates
+├── Event-4: Cup moves
+└── Event-5: Cup stops
+Then generate candidate causal mechanisms:
+Contact
+   ↓
+Force Transfer
+   ↓
+Acceleration
+   ↓
+Motion
+The system also checks for other possible explanations, such as desktop vibration, object collisions, or visual tracking errors.
+Therefore, chronological relationships can help rule out unreasonable assumptions but cannot prove causation alone.
+v0.9 can record for each causal hypothesis:
+CausalHypothesis
+├── cause_candidate
+├── effect_candidate
+├── temporal_order
+├── proposed_mechanism
+├── supporting_evidence
+├── contradicting_evidence
+├── confounders
+├── identification_assumptions
+└── confidence_status
+This way, causal inference can be closely linked to previous Episode Memory.
+________________________________________
+五、Intervention Engine：从观察转向干预
+This is one of the most important capabilities of v0.9.
+Observation can only tell the system:
+Under current conditions, what happens together?
+Interventions are further studied:
+If one factor is artificially changed, how will the other outcomes change?
+In causal inference, intervention symbols can be used:
+\[ P(Y\mid do(X=x)) \]
+It represents the distribution of the result \(Y\) when the variable \(X=x\) is actively set under specific conditions.
+This is different from simply observing \(X=x\) and calculating it:
+\[ P(Y\mid X=x) \]
+The two may differ significantly when confounding factors are present.
+Example: Why did the cup move?
+Observed:
+Move your hands
+The cup moves
+It proposes two hypotheses:
+H1: Hands pushing the cup through contact.
+
+H2: Tabletop vibrations affect both hands and cups.
+To distinguish between the two, the system can be designed for observation or experimentation:
+Experiment A: Observe the contact state
+Check whether your hand actually touches the cup before moving it.
+Experiment B: Change contact conditions
+In a controlled experimental environment, the movement of the cup is compared between contact and non-contact.
+Experiment C: Monitor desktop vibration
+Record the tabletop vibrations and check if they can explain the displacement of the cups.
+The results can update the level of support for different hypotheses.
+But it must be clear: if there are still uncontrolled factors in the experiment, it is not enough to conclude that causality has been fully identified based on the results alone.
+Additionally, real-world interventions must meet task conditions. For example, robots can gently push experimental cups in a safe and controlled testing environment, but must not arbitrarily interfere with real people or damage others' items to validate the model.
+6. Counterfactual Engine: What if something hadn't happened at the time?
+v0.7 already includes counterfactual exploration.
+v0.9 combines it with causal models.
+Suppose it actually happens:
+Person applies force
+        ↓
+Cup moves 20 cm
+The system can propose:
+Counterfactual A
+
+If no contact occurred,
+Will the cups still move?
+Or:
+Counterfactual B
+
+If the applied force is smaller,
+How far will the cup move?
+By learning the dynamic model, the system can estimate results under different conditions.
+For example:
+Conditions	Predict the outcome
+Actual observed contact and force	Move the cup about 20 cm
+No contact occurs, and other conditions remain approximately unchanged	The cup may remain still
+Apply a smaller force	The cup may move a short distance
+These are only examples illustrating the model's structure, not actual measurements of the actual cup movement.
+There are two important limitations here.
+First, counterfactual results are model estimates, not actual events that have already occurred.
+Second, the credibility of counterfactual predictions depends on how well the model covers the relevant conditions. Scenarios beyond training experience should amplify uncertainty rather than provide false exact answers.
+7. Causal Discovery: Automatically uncovers potential causal structures
+Rule Discovery in v0.8 can detect recurring patterns.
+v0.9 Further proposed possible causal structures.
+For example, the system has long observed:
+Person touching objects
+Object movement
+The character changes the way they hold it
+Objects rotate
+The system can propose:
+H1:
+Contact influences object motion.
+
+H2:
+Grip configuration influences object rotation.
+
+H3:
+Applied force and surface friction
+jointly influence acceleration.
+However, the difficulty of identifying these hypotheses varies.
+Some relationships can be strongly supported by time series and kinematic evidence; others require additional interventions or controlled trials.
+Therefore, v0.9 should not equate automatic discovery with automatic proof.
+It is recommended to divide the causal hypothesis into the following states:
+PROPOSED
+    ↓
+OBSERVATION_SUPPORTED
+    ↓
+ALTERNATIVE_EXPLANATIONS_CHECKED
+    ↓
+INTERVENTION_TESTED
+    ↓
+VALIDATED_WITHIN_SCOPE
+At the same time, it is allowed:
+CONFLICTED
+UNIDENTIFIED
+REJECTED
+For example, the system may have discovered some association, but because it cannot distinguish between two competing causal explanations, the state should remain UNIDENTIFIED.
+This is more reliable than forcing systems to give a single cause for all phenomena.
+8. Connection between the Causal Model and the existing MWS module
+v0.9 does not require overturning the previous architecture, but instead embeds causal relationships into existing data flows.
+Existing modules	Upgrade to v0.9
+Event Engine	Record potential causes, consequences, and chronological order
+State Transition Engine	The influencing mechanisms behind the learning state transition
+Episode Memory	Provide complete event sequences and competition explanations
+Prediction Engine	Generate predictions based on causal mechanisms
+Active Perception	Look for observations that can distinguish causal hypotheses
+Exploration Engine	Plan experiments or interactions with higher information value
+World Model Learning	Updated causal diagrams, dynamic equations, and applicable scopes
+Model Evaluation	Consistency between causal predictions and intervention outcomes was examined
+The most important connections are:
+Active Perception no longer seeks only the most informative observations, but rather those that best distinguish competing causal explanations.
+For example, both models can explain cup movement.
+Ordinary observation may not distinguish between them.
+But if one model predicts "the cup may still move when there is no contact," and another predicts "the cup remains stationary when there is no contact," then detecting the contact state may become a more valuable observation.
+九、统一数据结构：Causal Hypothesis
+It is recommended to add a separate object instead of directly inserting causal inferences into an Event or State.
+{
+  "causal_hypothesis_id": "CAUSAL-00017",
+  'model_version': 'CM-0.9.1',
+  "cause": {
+    "variable": "physical_contact",
+    "entity": "Person-01",
+    "time_window": "t0-t1"
+  },
+  "effect": {
+    "variable": "cup_acceleration",
+    "entity": "Cup-02",
+    "time_window": "t1-t2"
+  },
+  "mechanism": {
+    "type": "force_transfer",
+    "model_ref": "DYNAMICS-004"
+  },
+  "supporting_evidence": [
+    "OBS-00931",
+    "OBS-00934"
+  ],
+  "contradicting_evidence": [],
+  "alternative_hypotheses": [
+    "CAUSAL-00018"
+  ],
+  "identification_status": "unidentified",
+  "confidence": null,
+  "scope": {
+    "environment": "controlled_tabletop",
+    "conditions": [
+      "contact_observed",
+      "cup_motion_detected"
+    ]
+  },
+  "validation_status": "pending"
+}
+Here, confidence is set to null because actual probability estimation has not yet been made.
+This is also an important principle of v0.9: do not randomly fill in a number without a defined and calculated confidence level 
+identification_status and validation_status must also be separated.
+A model may have passed certain predictive tests but still cannot uniquely identify the true causal mechanism.
+十、Causal Exploration Planner
+Next, integrate the information gain from v0.6, the exploration path from v0.7, and the causal hypothesis from v0.9.
+When the system faces multiple candidate observations or interventions, it assesses:
+•	Whether competing causal assumptions can be distinguished.
+•	Whether the expected results can be reliably measured.
+•	Time and calculation costs.
+•	Is there a simpler way to observe?
+•	Whether the intervention is controllable, reversible, and meets the current task requirements.
+The following planning objectives can be adopted:
+\[ a^*=\arg\max_{a\in\mathcal{A}} \left[ IG_{\text{causal}}(a) -\lambda C(a) \right] \]
+Where:
+•	\(a\): Candidate observation or intervention.
+•	\(IG_{\text{causal}}(a)\): How much uncertainty about the causal model is expected to be reduced by this operation.
+•	\(C(a)\): Operating cost.
+•	\(\lambda\): Cost weight.
+This formula is only a basic version. Practical implementation also requires considering measurement noise, the identifiability of intervention effects, and the requirements for results of different tasks.
+For example:
+Hypothesis A:
+Hand contact causes cup motion.
+
+Hypothesis B:
+Table vibration causes cup motion.
+Candidate Actions:
+A. Continue to observe hand movements
+B. Measure desktop vibration
+C. Check the exact time of contact
+D. Compare contact and non-contact conditions in a controlled environment
+The system needs to determine which operation best distinguishes between the two assumptions, rather than choosing only the easiest action.
+If the existing conditions cannot support a reliable distinction, the correct result can be:
+CAUSAL CONCLUSION:
+UNIDENTIFIED
+
+NEXT:
+Collect additional evidence.
+The system does not have to force conclusions to complete the task.
+11. MWS-1 v0.9 Complete Closed Loop
+Connect all previous versions:
+REAL WORLD
+    │
+    ▼
+MULTIMODAL SENSING
+    │
+    ▼
+EVIDENCE
+    │
+    ▼
+EVENT / STATE
+    │
+    ▼
+EPISODE MEMORY
+    │
+    ▼
+WORLD MODEL
+    │
+    ├────────┐
+    ▼               ▼
+PREDICTION      CAUSAL DISCOVERY
+    │               │
+    ▼               ▼
+ERROR ANALYSIS  CAUSAL HYPOTHESES
+    │               │
+    └────────┘
+            ▼
+      CAUSAL WORLD MODEL
+            │
+       ┌──┴──┐
+       ▼         ▼
+ COUNTERFACTUAL  INTERVENTION
+ SIMULATION      PLANNING
+       │         │
+       └──┬────┘
+            ▼
+    CAUSAL EXPLORATION
+            │
+            ▼
+   OBSERVE / TEST / ACT
+            │
+            ▼
+      ACTUAL OUTCOME
+            │
+            ▼
+      CAUSAL EVALUATION
+            │
+            ▼
+      MODEL REVISION
+            │
+            ▼
+     VALIDATED MODEL SET
+            │
+            └────────→ WORLD MODEL
+12. Project acceptance standards for v0.9
+It is recommended to use five sets of tests to determine whether causal modeling is truly effective.
+Test 1: Distinguish between correlation and causation
+Construct a scenario with common causes and check whether the system can avoid drawing causal conclusions based solely on correlation.
+Test 2: Competing Assumptions
+Provide models that can explain both existing observations and check whether the system can explicitly record both, rather than forcing one.
+Test 3: Intervention prediction
+In a controlled environment, a variable is changed to compare the predictions of outcomes from different causal models with actual observations.
+Test 4: Counterfactual calibration
+Generate predictions for unoccurred outcomes and assess their reliability on data with reliable experimental designs. Simulation results should not be taken directly as actual measurements.
+Test 5: Environmental changes
+Testing models under different objects, environments, or action conditions to determine whether the original causal relationship still applies.
+During acceptance, the accuracy of predictions, causal identification ability, scope of application, and uncertainty calibration should be reported separately; a single total score cannot replace all indicators.
+________________________________________
+13. Phased achievements of v0.9
+At this point, the chain of abilities has expanded to:
+Version	Core competencies
+v0.1	Multimodal perception
+v0.2	Event identification
+v0.3	State transition
+v0.4	Plot and interactive memory
+v0.5	Multipath forecasting
+v0.6	Active sensing
+v0.7	Counterfactual exploration
+v0.8	World model learning
+v0.9	Causal discovery, intervention analysis, and mechanism modeling
+v1.0：Unified Predictive World Model（统一预测式世界模型）。 
+This version does not simply add modules but integrates the capabilities from v0.1 to v0.9 into a unified runtime architecture.
+The core objectives are:
+Enable AI to continuously perceive reality, maintain the state of the world, understand events, remember processes, predict the future, actively explore, learn patterns, and infer causal relationships within the limits of evidence.
+The key change here is moving from a set of capability modules into a system that shares state, evidence, timeline, and model versions.
+The overall structure is divided into five synergistic layers.
+┌────────────────────┐
+│              v1.0                     │
+│       Unified Predictive World Model        │
+├────────────────────┤
+│                                             │
+│  L1  MULTIMODAL INPUT                       │
+│      Audio / Vision / Depth / IMU / Text    │
+│                    │                        │
+│                    ▼                        │
+│  L2  WORLD STATE & MEMORY                   │
+│      Entities / Events / States / Episodes  │
+│      Relations / Evidence / Uncertainty     │
+│                    │                        │
+│                    ▼                        │
+│  L3  WORLD MODEL                            │
+│      Dynamics / Prediction / Causality      │
+│      Beliefs / Counterfactuals              │
+│                    │                        │
+│                    ▼                        │
+│  L4  INQUIRY & PLANNING                     │
+│      Active Perception / Exploration        │
+│      Action Simulation / Goal Evaluation    │
+│                    │                        │
+│                    ▼                        │
+│  L5  EXECUTION & LEARNING                   │
+│      Action / Feedback / Error Analysis      │
+│      Model Adaptation / Evaluation           │
+│                    │                        │
+│                    └─────┐            │
+│                                ▼            │
+│                         WORLD UPDATE        │
+└────────────────────────┘
+
+Note: These five layers are logically divided and do not require sequential execution.
+For example, visual tracking, audio event detection, status updates, and short-term predictions can run in parallel. The system only schedules corresponding calculations when a task requires certain information.
+二、统一数据基础：World State Contract
+v1.0 first established a unified data contract.
+Previous events, states, episodes, predictions, hypothesis, and actions all required consistent entity identification, time baselines, and evidence references.
+The core targets are as follows:
+Object	Function	Whether it represents a real fact
+Entity	Persistent objects or subjects	Identities are model-maintained and must allow for matching errors
+Observation	Sensors directly observe	Represents observation records and does not guarantee accuracy
+Evidence	Evidence supporting or refuting a certain judgment	Sources and quality must be preserved
+Event	Changes that occurred during a certain time period	It is an event record established based on evidence
+World State	Estimate of the current state of the world	May be incomplete or incorrect
+Episode	A set of related events	It is the organization of continuous processes
+Belief	Hypothetical distribution of possible states	It does not equal reality
+Prediction	Predictions of future states or events	It has not yet happened
+Causal Hypothesis	Assumptions about the relationship between variables	It may not have been identified or verified
+Action	Actions planned or executed	Planning and execution outcomes must be distinguished
+The entire system follows:
+Observation means observation, Evidence is evidence, Event is event recording, State is state estimation, Prediction is prediction, Intent is inference, and Action is the record of decisions or executions.
+No single modality can directly declare the final facts.
+Unified object envelopes
+All cross-module messages should include consistent metadata.
+{
+  'object_id': 'OBS-000184',
+  "object_type": "Observation",
+  "schema_version": "1.0",
+  "timestamp": {
+    "event_time": 1791528000.125,
+    "ingest_time": 1791528000.142,
+    "clock_id": "SENSOR-CLOCK-01"
+  },
+  "source": {
+    "sensor_id": "CAMERA-01",
+    "modality": "vision"
+  },
+  "entity_refs": [
+    "PERSON-07"
+  ],
+  "evidence_refs": [],
+  "confidence": 0.93,
+  "quality": {
+    "valid": true,
+    "occluded": false,
+    "stale": false
+  },
+  "payload": {}
+}
+The above timestamps and confidence levels are for display data format only and do not represent actual sensor data.
+In practical implementation, monotonic clock processing should also be used to handle intra-process time differences, and clear clock synchronization mechanisms should be employed to handle cross-device time alignment. One cannot assume an exact causal order based solely on the close value of two timestamps.
+3. Unifying the world state: from data collections to continuous states
+The World State in v1.0 is not just a scenario description but a state estimate continuously updated with evidence.
+For example:
+WORLD STATE: WS-1042
+│
+├── PERSON-07
+│   ├── position
+│   ├── orientation
+│   ├── body_pose
+│   ├── gaze
+│   ├── speaking_state
+│   └── uncertainty
+│
+├── CUP-02
+│   ├── position
+│   ├── velocity
+│   ├── contact_state
+│   └── uncertainty
+│
+├── RELATIONS
+│ ├── PERSON-07 → looking_at → CUP-02
+│   ├── PERSON-07 → near → TABLE-01
+│   └── CUP-02 → located_on → TABLE-01
+│
+├── ACTIVE EVENTS
+│
+├── ACTIVE EPISODES
+│
+└── WORLD UNCERTAINTY
+Each update generates a new state version:
+WS-1040
+   ↓
+WS-1041
+   ↓
+WS-1042
+This allows the system to respond:
+•	What is the current state of the world?
+•	When did the state change?
+•	What evidence has caused the change?
+•	Which judgments remain uncertain?
+•	How is the current state different from the previous state?
+Status updates do not erase the past, but generate new estimates and preserve necessary historical relationships.
+4. Unified Time System: Events, states, and forecasts use the same timeline
+MWS must distinguish between three types of timing.
+1. Event Time
+The real time when events occurred.
+2. Processing Time
+The time the system receives and processes data.
+3. Prediction Horizon
+Predicting the future time.
+For example:
+10:00:00.100 The figure begins to reach out
+10:00:00.135 Camera data arrived
+10:00:00.150 System recognizes reach event status
+10:00:00.200 The model generates future predictions
+10:00:00.500 Observed the cup moving
+If the system does not distinguish between these times, it may mistake delayed data for events that have just occurred, resulting in erroneous state transitions and causal judgments.
+Therefore, v1.0 introduces unified temporal semantics:
+Temporal Engine
+├── Event Time
+├── Processing Time
+├── Valid Time
+├── Prediction Horizon
+├── Clock Synchronization
+└── Late Event Reconciliation
+For real-time systems, temporary incomplete states are allowed for short periods, but after delayed data arrives, relevant events, states, and forecasts must be recalculated, rather than unconditionally overwriting the current state.
+五、统一预测引擎：Future State Graph
+V0.5 introduced multipath prediction.
+v1.0 unifies forecasts generated by different modules into a single future state chart.
+CURRENT WORLD STATE
+        │
+        ▼
+FUTURE STATE GRAPH
+        │
+        ├── Trajectory A
+        │     ├── Expected Events
+        │     └── Predicted States
+        │
+        ├── Trajectory B
+        │     ├── Expected Events
+        │     └── Predicted States
+        │
+        └── Trajectory C
+              ├── Expected Events
+              └── Predicted States
+Each forecast must be clear:
+•	Source status version.
+•	Forecast time frame.
+•	Model version used.
+•	Main assumptions.
+•	Confidence or probability distribution.
+•	Known uncertainties.
+•	Applicable conditions.
+For example:
+{
+  "prediction_id": "PRED-00421",
+  "source_state_id": "WS-1042",
+  "model_version": "WM-1.0.0",
+  "horizon_ms": 2000,
+  "hypotheses": [
+    {
+      "event": "person_reaches_cup",
+      "probability": 0.61
+    },
+    {
+      "event": "person_turns_away",
+      "probability": 0.24
+    },
+    {
+      "event": "unknown",
+      "probability": 0.15
+    }
+  ]
+}
+The above probabilities are just examples.
+If these assumptions form an exclusive and exhaustive set of outcomes, the sum of probabilities should be 1. Practical systems must clearly define the semantics of predicted events and avoid directly adding the probabilities of overlapping events.
+六、统一因果模型：Causal World Model
+v1.0 integrates v0.9's causal capabilities into the unified world model.
+It no longer maintains independent causal diagrams completely detached from the actual state, but instead allows causal assumptions to reference existing entities, variables, events, and state transitions.
+For example:
+Person Hand Motion
+        │
+        ▼
+Physical Contact
+        │
+        ▼
+Applied Force
+        │
+        ▼
+Cup Acceleration
+        │
+        ▼
+Cup Motion
+Each relationship can have a different validation state:
+PROPOSED
+OBSERVATION_SUPPORTED
+INTERVENTION_TESTED
+VALIDATED_WITHIN_SCOPE
+CONFLICTED
+UNIDENTIFIED
+This way, the system can distinguish:
+•	Observed sequence of events.
+•	The model believes there may be a causal relationship.
+•	Mechanisms already supported by experiments.
+•	Reason why the current data cannot be identified.
+When predictions deviate, the system can check whether the problem comes from perception, state estimation, dynamic models, or causal assumptions.
+It doesn't have to retrain the entire system every time.
+7. Unify active perception and exploration
+Active Perception in v0.6 and Exploration Engine in v0.7 use the same candidate interface in v1.0.
+CURRENT STATE
+      │
+      ▼
+UNCERTAINTY ANALYSIS
+      │
+      ▼
+CANDIDATE GENERATION
+      │
+      ├── Observe
+      ├── Wait
+      ├── Ask
+      ├── Move Sensor
+      ├── Run Simulation
+      └── Perform Task Action
+      │
+      ▼
+EXPECTED OUTCOME
+      │
+      ▼
+UTILITY EVALUATION
+      │
+      ▼
+SELECTED OPERATION
+Candidate operations can be compared based on the following factors:
+\[ U(a)= \alpha I(a) + \beta G(a) + \gamma R(a) -\lambda C(a) \]
+Where:
+•	\(I(a)\): Expected information benefit.
+•	\(G(a)\): Expected benefits related to the task objective.
+•	\(R(a)\): Expected reduced risk or cost of error.
+•	\(C(a)\): Time, calculation or execution cost.
+•	\(\alpha,\beta,\gamma,\lambda\): Weight determined according to the specific task.
+This is just a configurable base objective function.
+If the task only needs to confirm a person's line of sight, the information gain may dominate. If the robot needs to move an object, the actual consequences of the action must be evaluated.
+At the same time, the system must distinguish between two types of outcomes:
+Simulation results are used to evaluate candidate scenarios, while real-world observations are used to update our understanding of reality. Both share data formats but do not confuse the sources.
+8. Unified Learning Closed Loop: Update models based on real-world feedback
+v1.0 integrates v0.8's self-improvement mechanism throughout the runtime.
+PREDICTION
+    │
+    ▼
+REAL OBSERVATION
+    │
+    ▼
+OUTCOME MATCHING
+    │
+    ▼
+ERROR CLASSIFICATION
+    │
+    ├── Perception Error
+    ├── State Error
+    ├── Dynamics Error
+    ├── Causal Model Error
+    └── Distribution Shift
+    │
+    ▼
+LEARNING CANDIDATE
+    │
+    ▼
+OFFLINE / SHADOW EVALUATION
+    │
+    ▼
+REGRESSION TEST
+    │
+    ▼
+MODEL VERSION DECISION
+    │
+    ├── Promote
+    ├── Conditional Use
+    └── Reject
+Shadow Evaluation allows candidate models to be evaluated using the same inputs without directly controlling the real actions.
+This allows comparison of the predicted performance of candidate models without replacing the currently running model.
+For online learning, v1.0 should distinguish between model training, model evaluation, and model deployment.
+Discovering patterns does not immediately change the running model; A new model performs well does not mean it is already applicable to all environments.
+9. Unified module interface: enables true collaboration among different components
+To move from architecture diagrams to code, v1.0 requires fixed module interfaces.
+It is recommended to define the following logical interfaces:
+Interface	Input	Output
+ingest_observation()	Sensor data	Observation
+update_evidence()	Observation、历史证据	Evidence
+detect_events()	Evidence、状态历史	Event
+update_world_state()	Event、Evidence	New status version
+update_episodes()	Event、State	Episode update
+predict_future()	State, model version	Future State Graph
+evaluate_uncertainty()	State、Beliefs、Predictions	Uncertainty Report
+generate_candidates()	Status, tasks, unknowns	Candidate observation and action
+simulate_candidate()	Model and candidate operations	Simulation results
+select_operation()	Candidate operations, utility, cost	Select the result
+evaluate_causality()	Causal hypotheses and evidence	Causal assessment
+evaluate_model_update()	Candidate models and test data	Assessment report
+commit_model_version()	Approved candidate models	New active version
+These interfaces are the logical contracts of v1.0, not the already implemented Python functions.
+In actual engineering, each interface also needs to be defined:
+•	Parameter type.
+•	Return type.
+•	Error handling.
+•	Timeout behavior.
+•	Version compatibility.
+•	Concurrent access rules.
+•	Data sources and permissions.
+This prevents modules from connecting only conceptually without reliably exchanging data within the program.
+10. Runtime Architecture: Event-driven and parallel processing
+MWS is oriented toward real-time voice, vision, and embodied interaction, so it is not suitable to put all computations into a synchronous loop.
+v1.0 recommends adopting an event-driven architecture.
+                SENSOR INPUTS
+                     │
+          ┌─────┼─────┐
+          ▼          ▼          ▼
+       AUDIO      VISION      DEPTH
+          │          │          │
+          └─────┼─────┘
+                     ▼
+               EVENT BUS
+                     │
+          ┌─────┼──────┐
+          ▼          ▼           ▼
+      TRACKING    EVENT DETECT  SCENE GRAPH
+          │          │           │
+          └─────┼──────┘
+                     ▼
+              STATE MANAGER
+                     │
+          ┌─────┼──────┐
+          ▼          ▼           ▼
+      PREDICTION  MEMORY      UNCERTAINTY
+          │          │           │
+          └─────┼──────┘
+                     ▼
+               PLANNER
+                     │
+                     ▼
+             ACTION GATEWAY
+                     │
+                     ▼
+                ENVIRONMENT
+11. Recommended Python project directories
+In line with the development goals, it is recommended to first establish a testable Python prototype 
+mws1/
+│
+├── pyproject.toml
+├── README.md
+│
+├── contracts/
+│   ├── observation.py
+│   ├── evidence.py
+│   ├── event.py
+│   ├── world_state.py
+│   ├── episode.py
+│   ├── prediction.py
+│   ├── causal_hypothesis.py
+│   └── action.py
+│
+├── runtime/
+│   ├── event_bus.py
+│   ├── scheduler.py
+│   ├── clock.py
+│   └── state_manager.py
+│
+├── perception/
+│   ├── audio/
+│   ├── vision/
+│   ├── depth/
+│   └── fusion.py
+│
+├── world_model/
+│   ├── entities.py
+│   ├── relations.py
+│   ├── dynamics.py
+│   ├── belief_state.py
+│   ├── prediction.py
+│   └── causal_model.py
+│
+├── memory/
+│   ├── event_store.py
+│   ├── episode_store.py
+│   └── experience_replay.py
+│
+├── planning/
+│   ├── active_perception.py
+│   ├── exploration.py
+│   ├── counterfactual.py
+│   └── utility.py
+│
+├── learning/
+│   ├── error_analysis.py
+│   ├── rule_discovery.py
+│   ├── model_adaptation.py
+│   └── evaluation.py
+│
+├── execution/
+│   └── action_gateway.py
+│
+└── tests/
+    ├── test_contracts.py
+    ├── test_state_transitions.py
+    ├── test_temporal_alignment.py
+    ├── test_prediction.py
+    ├── test_causal_model.py
+    └── test_model_updates.py
+This is just a suggested directory structure; no code has been created or run yet.
+It is not necessary to implement all modules at once initially. Data contracts, event processing, world state updates, and basic predictions should first form a testable closed loop, followed by gradual integration of real sensors and learning models.
+12. Acceptance standards for v1.0
+
+To determine whether MWS has moved from conceptual architecture to a runtime system, at least six sets of tests are required.
+Testing	Acceptance objectives
+Data contract testing	Different modules can read and write compatible data structures
+State consistency testing	Concurrent events do not cause unexplained state overrides
+Time alignment test	Delayed data is not mistaken for the latest reality
+Multimodal fusion testing	When a single modality fails, other modes can still provide valid evidence
+Predict closed-loop testing	Predictions can be linked to actual observations, and errors can be calculated
+Model update testing	Candidate models can only become active versions after evaluation
+For real-time voice and vision, measurements should also be taken:
+•	End-to-end latency.
+•	Frame loss to event loss ratio.
+•	Multimodal time alignment error.
+•	Status update frequency.
+•	Calibration of forecast accuracy and confidence.
+•	CPU, GPU, and memory usage.
+V1.0 is positioned as a "unified architecture baseline.", rather than a production system that has already completed engineering validation.
+The data structures, module interfaces, directory recommendations, and acceptance standards provided in the paper all serve as design references and subsequent implementation bases. Actual code, sensor access, performance indicators, and model effects need to be gradually verified in specific projects.
+This architecture is planned to serve as a reference design for the local learning/embodied sensing module of the LUMENA interactive stage, and may be released as open source for research and engineering reference.
+Please note when using and contributing:
+1.	This document describes architecture and contracts and does not guarantee a complete runtime implementation.
+2.	Timestamps, confidence levels, entity IDs, etc. in the examples are for formatting only and do not represent real data.
+3.	We welcome the expansion of the perception frontend, world model, and execution layer while maintaining consistency in the core data model.
+13. Final definition of v1.0
+Compress the entire architecture into a single core closed loop:
+             MULTIMODAL REALITY
+                     │
+                     ▼
+             OBSERVATION / EVIDENCE
+                     │
+                     ▼
+              UNIFIED WORLD STATE
+                     │
+          ┌─────┼─────┐
+          ▼          ▼          ▼
+       MEMORY    PREDICTION   CAUSAL MODEL
+          │          │          │
+          └─────┼─────┘
+                     ▼
+              UNCERTAINTY MODEL
+                     │
+                     ▼
+            INQUIRY / EXPLORATION
+                     │
+                     ▼
+            COUNTERFACTUAL EVALUATION
+                     │
+                     ▼
+              ACTION / OBSERVATION
+                     │
+                     ▼
+               REAL FEEDBACK
+                     │
+                     ▼
+               MODEL LEARNING
+                     │
+                     ▼
+             EVALUATED MODEL UPDATE
+                     │
+                     └──────→ WORLD STATE
+The core of v1.0 is not to have all modules output a single answer simultaneously, but to have them collaborate around the same world state, preserving the relationships of evidence, time, and uncertainty among themselves.
+This way, the system can continuously complete:
+Perceiving reality → establishing states → memory processes → predicting the future → checking the unknown → exploring the world → receiving feedback → correcting models.
+This forms the unified architectural baseline for the first phase of MWS-1.
+

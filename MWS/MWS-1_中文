@@ -1,0 +1,4535 @@
+本文档描述一套面向具身 AI 的多模态世界感知与统一世界模型架构（Multimodal World State / MWS）。
+当前版本的重点是：
+•	统一数据契约（Entity、Observation、Evidence、Event、State、Relation、Intent、Action）
+•	多模态证据融合与时间对齐
+•	世界状态维护与事件驱动更新
+•	预测、不确定性与因果假设的分层表示
+•	可扩展的运行时接口与验收方向
+其中：
+•	音频与视觉前端可以独立运行。
+•	事件通过统一事件总线传递。
+•	状态管理器负责协调状态版本。
+•	预测、记忆与不确定性分析可以并行处理。
+•	Planner 汇总当前状态与预测后选择操作。
+•	Action Gateway 负责将已选操作转换为实际执行请求。
+对具身系统而言，Action Gateway 还应区分模拟动作与真实执行，并提供动作状态、失败信息及执行反馈。
+这部分是工程可靠性设计，不意味着系统需要强行将所有不确定性消除。未知、冲突与模型分歧仍然是有效的内部状态。
+
+多模态世界感知层
+核心不是把声音、画面、文字分别识别出来，而是让 AI 建立一个统一的：
+“人 + 声音 + 表情 + 身体 + 环境 + 互动关系”的动态状态
+视觉首先不是“识别人脸”
+传统视觉：
+Camera
+ ↓
+Face Detection
+ ↓
+Face Recognition
+ ↓
+Object Detection
+我们需要进一步变成：
+Visual Field
+ ↓
+Scene Decomposition
+ ↓
+Person Tracking
+ ↓
+Body Structure
+ ↓
+Face / Eyes / Head
+ ↓
+Gesture / Motion
+ ↓
+Interaction
+ ↓
+Behavior State
+
+所以一个人进入视野后，AI同时维护：
+表情不能简单等于“情绪识别”
+这个地方尤其值得细化。
+例如：
+🙂 ≠ 一定开心
+😐 ≠ 一定没有情绪
+😣 ≠ 一定生气
+所以不要设计：
+Face → Emotion = Happy
+而应该建立：
+Facial Dynamics
+│
+├── Brow movement
+├── Eye aperture
+├── Blink
+├── Gaze
+├── Mouth movement
+├── Jaw movement
+├── Head movement
+└── Temporal changes
+最终形成：
+Facial State
++
+Voice Prosody
++
+Body Motion
++
+Context
+再推断可能的 affective state。
+例如：
+Smile ↑
+Voice pitch ↑
+Body orientation → Speaker
+Eye contact maintained
+Speech tempo ↑
+系统可以认为：
+“积极互动状态”的概率较高。
+但不会把它硬编码成：
+“这个人一定开心。”
+这会比单纯的表情分类可靠得多。
+
+身体动作需要变成“动作语言”
+身体不是一堆骨骼点。
+例如：
+Arm ↑
+本身意义很有限。
+但：
+Arm ↑
++
+Hand → Door
++
+Body → Door
++
+Gaze → Door
++
+Voice → “打开”
+就形成了：
+Intent:
+Open(Door)
+因此需要一个：
+Action Graph
+例如：
+Person-01
+      │
+      ├── Gaze ─────────→ Door
+      │
+      ├── Right Hand ───→ Door Handle
+      │
+      ├── Body Orientation → Door
+      │
+      └── Speech ───────→ “打开”
+                              ↓
+                         Unified Intent
+不同模态最终汇聚成同一个行为事件。
+ 手势需要单独成为一等公民
+未来具身 AI 不能只理解：
+“你说什么。”
+还应该理解：
+“你指什么。”
+比如一个人说：
+“把这个给我。”
+视觉系统同时发现：
+Gaze → Object-07
+Index Finger → Object-07
+Body orientation → Object-07
+Hand reaching → Object-07
+那么：
+“这个”
+       ↓
+Object-07
+完成了指代消解。
+这比纯语言模型猜测可靠很多。
+眼睛实际上是非常重要的输入
+我会把：
+Gaze Tracking
+提升到核心层。
+AI需要持续知道：
+Person-01
+   ↓
+Head direction
+   ↓
+Eye direction
+   ↓
+Attention target
+例如三个人同时站在房间里。
+A 正在说话：
+“你把它拿过来。”
+如果 A 的视线和手势都指向 B 面前的杯子，那么 AI 可以判断：
+Speaker = A
+Target Person = Robot
+Object = Cup-02
+而不是单纯依靠语言上下文猜。
+________________________________________
+身体还需要“动态轨迹”
+静态姿态不够。
+例如：
+组成：
+Motion Field
+于是 AI 能理解
+站立
+ ↓
+转身
+ ↓
+走向门
+ ↓
+伸手
+ ↓
+握住门把
+ ↓
+打开门
+这已经不是“人体姿态识别”。
+而是：
+行为过程理解。
+最关键的是“跨模态时间同步”
+这会成为整个系统的核心。
+比如：
+10.201 s
+手指向杯子
+
+10.248 s
+视线转向杯子
+
+10.317 s
+说：“拿这个”
+
+10.421 s
+身体朝向机器人
+10.201 s
+手指向杯子
+
+10.248 s
+视线转向杯子
+
+10.317 s
+说：“拿这个”
+
+10.421 s
+身体朝向机器人
+系统不应该把这些看成四个独立事件。
+而应该融合成：
+EVENT #2041
+
+Actor:
+Person-01
+
+Target:
+Robot
+
+Object:
+Cup-02
+
+Intent:
+Request(Cup-02)
+
+Evidence:
+Voice
++ Gaze
++ Gesture
++ Body orientation
+
+Confidence:
+0.96
+这就是多模态事件融合。
+________________________________________
+最终可以形成一个统一的人类状态模型
+例如：
+                    HUMAN-01
+                       │
+        ┌──────────────┼──────────────┐
+        ↓              ↓              ↓
+      Voice          Vision          Motion
+        │              │              │
+     Speaker          Face          Body
+        │              │              │
+     Speech          Gaze          Gesture
+        │              │              │
+        └──────────────┼──────────────┘
+                       ↓
+                Temporal Fusion
+                       ↓
+                Interaction Graph
+                       ↓
+                 Intent State
+                       ↓
+                 World Model
+其中还有一个非常重要的东西：
+Temporal Memory
+AI不应该只理解：
+“现在这个人是什么状态？”
+还应该理解：
+“这个状态是怎么形成的？”
+例如：
+5 sec ago
+正常交谈
+
+3 sec ago
+声音突然变快
+
+2 sec ago
+眉头收紧
+
+1 sec ago
+身体后退
+
+现在
+停止说话
+单帧视觉可能什么都看不出来。
+但时间序列已经提供了非常丰富的信息。
+所以最终的 MWS 不应该输出“文字”
+而应该输出一个统一的：
+WORLD STATE
+例如：
+WorldState #7821
+
+People:
+  Person-01
+  Person-02
+
+Person-01:
+  location = (x,y,z)
+  gaze = Object-04
+  posture = standing
+  motion = reaching
+  facial_state = changing
+  speech = active
+
+Person-02:
+  location = (x,y,z)
+  gaze = Person-01
+  posture = seated
+
+Objects:
+  Object-04 = cup
+  Object-07 = door
+
+Events:
+  Person-01 → pointing(Object-04)
+  Person-01 → speaking
+  Person-02 → observing
+
+Interaction:
+  Person-01 → Robot
+  target = Object-04
+
+Intent:
+  probable_request(Object-04)
+
+Confidence:
+  0.94
+这时候，语言只是世界状态的一部分。
+再与前面的 SAW 合并
+我们现在实际上已经有了一个更完整的架构：
+                 MULTIMODAL WORLD
+                        │
+          ┌─────────────┴─────────────┐
+          ↓                           ↓
+    ACOUSTIC FIELD               VISUAL FIELD
+          │                           │
+    Source Graph                 Scene Graph
+          │                           │
+    Speaker Track                Person Track
+          │                           │
+    Speech Object                 Face State
+          │                       Body Pose
+          │                       Gaze
+          │                       Gesture
+          │                       Motion
+          └─────────────┬─────────────┘
+                        ↓
+                 TEMPORAL FUSION
+                        ↓
+                INTERACTION GRAPH
+                        ↓
+                  WORLD STATE
+                        ↓
+               INTENT / PREDICTION
+                        ↓
+                     ACTION
+                        ↓
+                 WORLD FEEDBACK
+                        ↺
+
+
+我们把它正式收敛成一个统一的数据模型。核心目标是：任何模态都不直接决定“事实”，而是向同一个 Event/State 层提供带时间、空间、来源和置信度的证据。
+先定义两个核心对象：
+WorldState = 当前世界的持续状态
+Event      = 世界状态发生变化的事件
+二者关系：
+Event(t)
+   ↓
+State Transition
+   ↓
+WorldState(t+1)
+也就是说：
+Event 是变化，State 是变化之后暂时成立的世界。
+1. 顶层结构
+MWS
+│
+├── WorldState
+│
+├── EventStream
+│
+├── EntityGraph
+│
+├── RelationGraph
+│
+├── EvidenceStore
+│
+└── Uncertainty
+其中最核心的是：
+Entity
+Event
+State
+Relation
+Evidence
+2. Entity：世界里的“东西”
+任何可持续跟踪的对象都进入 Entity。
+Entity {
+    id
+    type
+    attributes
+    position
+    orientation
+    temporal_state
+    confidence
+}
+例如：
+Person-01
+Person-02
+Robot-01
+Cup-07
+Door-03
+Vehicle-12
+甚至：
+SoundSource-21
+UnknownObject-04
+也可以成为 Entity。
+因此：
+“一个声音”不一定只是音频片段，它可以成为一个持续存在的声源实体。
+3. State：当前状态
+State 描述：
+现在是什么样。
+例如：
+State {
+    entity_id: Person-01,
+
+    location: [x,y,z],
+
+    posture: standing,
+
+    gaze: Object-07,
+
+    head_orientation: [yaw,pitch,roll],
+
+    hand_state: reaching,
+
+    facial_state: {
+        eye_opening: ...
+        brow_position: ...
+        mouth_state: ...
+    },
+
+    speech_state: speaking,
+
+    attention_target: Object-07,
+
+    confidence: 0.94
+}
+注意这里不直接写：
+emotion = angry
+而是保存更基础的观察状态。
+例如：
+facial_motion
+voice_prosody
+body_tension
+movement_speed
+gaze_pattern
+然后上层推理：
+possible_affective_state
+避免把推测伪装成事实。
+4. Event：发生了什么
+Event 描述：
+什么发生了变化。
+统一格式：
+Event {
+    id
+
+    timestamp
+
+    duration
+
+    actor
+
+    action
+
+    target
+
+    source
+
+    location
+
+    modalities
+
+    evidence
+
+    previous_state
+
+    resulting_state
+
+    confidence
+}
+例如一个人伸手拿杯子
+Event {
+    id: E-10421,
+
+    timestamp: 10.421,
+
+    actor: Person-01,
+
+    action: reach,
+
+    target: Cup-07,
+
+    source: visual,
+
+    modalities: [
+        body,
+        hand,
+        gaze
+    ],
+
+    confidence: 0.96
+}
+5. 语音也完全进入同一个 Event
+例如：
+“把杯子给我。”
+不是建立另一套 Speech 数据结构。
+而是：
+Event {
+    id: E-10422,
+
+    actor: Person-01,
+
+    action: request,
+
+    target: Cup-07,
+
+    modalities: [
+        speech,
+        gaze,
+        gesture
+    ],
+
+    speech: {
+        transcript: "把杯子给我",
+        speaker_id: Person-01,
+        prosody: ...
+    },
+
+    confidence: 0.93
+}
+这样语音、视觉、手势天然可以合并。
+6. 多模态 Evidence
+这是整个架构里非常重要的一层。
+不要让：
+Camera → Truth
+Microphone → Truth
+Camera → Truth
+Microphone → Truth
+而应该：
+Camera ─────┐
+Microphone ─┤
+Depth ──────┤
+IMU ────────┤
+Touch ──────┤
+            ↓
+         Evidence
+            ↓
+       Event / State
+例如：
+Evidence #881
+
+source:
+Camera-02
+
+observation:
+index_finger → Cup-07
+
+confidence:
+0.91
+
+timestamp:
+10.317
+与此同时：
+Evidence #882
+
+source:
+Microphone-01
+
+observation:
+"把这个给我"
+
+speaker:
+Person-01
+
+confidence:
+0.87
+然后：
+Evidence #883
+
+source:
+EyeTracker
+
+observation:
+gaze → Cup-07
+
+confidence:
+0.94
+三条证据融合：
+                    ┌─ Camera
+                    │
+Evidence ───────────┼─ Microphone
+                    │
+                    └─ Gaze
+                         ↓
+                   Event Fusion
+                         ↓
+                Request(Cup-07)
+最终：
+Event confidence = 0.97
+7. Relation：真正连接世界
+Entity 本身还不够。
+我们需要：
+Relation {
+    subject
+    relation
+    object
+    confidence
+    temporal_scope
+}
+例如：
+Person-01
+    ──looking_at──→ Cup-07
+
+Person-01
+    ──speaking_to──→ Robot-01
+
+Person-01
+    ──holding──→ Cup-07
+
+Cup-07
+    ──located_on──→ Table-02
+于是世界变成：
+Person
+  │
+  ├── gaze ──→ Cup
+  │
+  ├── speech → Robot
+  │
+  └── hand ──→ Cup
+这就是 Interaction Graph。
+8. 时间轴
+Event/State 不能只有一个瞬间。
+所以每一个对象都应该拥有：
+TemporalState
+例如：
+10.0 s
+standing
+
+10.4 s
+turning
+
+10.8 s
+looking_at(Cup)
+
+11.2 s
+reaching(Cup)
+
+11.8 s
+holding(Cup)
+于是 AI 可以看到：
+standing
+   ↓
+turn
+   ↓
+look
+   ↓
+reach
+   ↓
+Grasp
+这比单帧：
+“手的位置 = X”
+强得多。
+因为行为本质上是时间结构。
+9. 最重要的一层：Uncertainty
+我们把“不确定”正式写进数据结构。
+Uncertainty {
+    confidence
+    ambiguity
+    competing_hypotheses
+    missing_information
+}
+Uncertainty {
+    confidence
+    ambiguity
+    competing_hypotheses
+    missing_information
+}
+例如：
+Hypothesis A:
+Person-01 → asking for Cup-07
+confidence = 0.78
+
+Hypothesis B:
+Person-01 → asking for Bottle-02
+confidence = 0.19
+系统不会急着把 A 当成绝对事实。
+等下一帧：
+gaze → Cup-07
+hand → Cup-07
+speech → "这个"
+A：
+0.78 → 0.96
+B：
+0.19 → 0.02
+这就形成一个真正的持续推理过程。
+10. 最终统一模型
+我们可以把压缩成：
+                    WORLD
+                      │
+        ┌─────────────┐
+        ↓                          ↓
+      ENTITY                      EVENT
+        │                          │
+      STATE                    STATE CHANGE
+        │                          │
+        └─────────────┘
+                      ↓
+                  RELATIONS
+                      ↓
+                  EVIDENCE
+                      ↓
+                 UNCERTAINTY
+                      ↓
+                WORLD STATE
+                      ↓
+                 PREDICTION
+                      ↓
+                   ACTION
+                      ↓
+                NEW EVIDENCE
+                      ↺
+这里出现了一个非常漂亮的闭环：
+Evidence → Event → State → Prediction → Action → Evidence
+________________________________________
+11. 一个完整例子
+现实场景：
+一个人看向杯子，指着杯子说：
+“把这个拿给我。”
+系统可能形成：
+Entity:
+Person-01
+Cup-07
+Robot-01
+
+Evidence:
+E1 = gaze(Person-01 → Cup-07)
+E2 = gesture(Person-01 → Cup-07)
+E3 = speech(Person-01, "把这个拿给我")
+E4 = body_orientation(Person-01 → Robot-01)
+
+Event:
+E5 = request(
+        actor = Person-01,
+        target = Robot-01,
+        object = Cup-07
+     )
+
+State Transition:
+Robot-01
+    idle
+      ↓
+request_received
+
+Intent:
+retrieve(Cup-07)
+
+Confidence:
+0.97
+然后机器人行动。
+摄像头再次观察：
+Robot → Cup
+Robot → approaching
+Hand → Cup
+新的 Event 又进入系统。
+于是整个系统不是：
+“识别一句话，然后执行命令。”
+而是：
+“持续观察世界，并根据世界状态变化决定下一步。”
+这正是我们想要的方向。
+
+Observation 是证据，Event 是变化，State 是当前世界，Intent 是推断，Action 是决策。
+五者严格分开。
+Observation
+    ↓
+Evidence
+    ↓
+Event
+    ↓
+State Transition
+    ↓
+World State
+    ↓
+Intent / Prediction
+    ↓
+Action
+    ↓
+New Observation
+1.	统一对象模型
+World
+│
+├── Entity
+│
+├── Observation
+│
+├── Evidence
+│
+├── Event
+│
+├── State
+│
+├── Relation
+│
+├── Intent
+│
+└── Action
+Entity
+世界中的持续对象：
+Person
+Robot
+Object
+Animal
+Vehicle
+SoundSource
+Environment
+Unknown
+
+Observation
+传感器直接观察到的东西：
+Camera:
+    hand_position = ...
+    
+Microphone:
+    speech_segment = ...
+
+Depth:
+    distance = ...
+
+IMU:
+    acceleration = ...
+Observation 不允许直接写 Intent。
+2. Event 的正式结构
+可以先定义成：
+{
+  "event_id": "evt_000184",
+  "type": "gesture.point",
+  "timestamp": 1769918401.421,
+  "duration": 0.32,
+
+  "actor": "person_01",
+  "target": "object_07",
+
+  "location": {
+    "frame": "world",
+    "position": [1.42, 0.83, 2.10]
+  },
+
+  "modalities": [
+    "vision",
+    "body",
+    "gaze"
+  ],
+
+  "evidence": [
+    "obs_812",
+    "obs_813",
+    "obs_814"
+  ],
+
+  "confidence": 0.94
+}
+这意味着一个“指向动作”不再属于某个单独的视觉模块。
+它成为整个 World Model 可以理解的 Event。
+________________________________________
+3. State 的正式结构
+State 则描述某个 Entity 在某个时间窗口内的状态：
+{
+  "entity_id": "person_01",
+
+  "timestamp": 1769918401.421,
+
+  "state": {
+    "position": [1.42, 0.83, 2.10],
+    "orientation": [0.12, 1.57, 0.02],
+
+    "posture": "standing",
+
+    "gaze": {
+      "target": "object_07",
+      "confidence": 0.91
+    },
+
+    "hands": {
+      "left": "idle",
+      "right": "pointing"
+    },
+
+    "face": {
+      "eye_state": "open",
+      "mouth_state": "speaking",
+      "brow_state": "raised"
+    },
+
+    "voice": {
+      "speaking": true,
+      "speaker_confidence": 0.97
+    }
+  }
+}
+这里特别重要：
+State 保存观察到的状态，不把复杂心理推断硬塞进去。
+________________________________________
+4. Intent 单独存在
+例如：
+“把这个拿给我。”
+系统可能得到：
+{
+  "intent_id": "intent_0091",
+
+  "actor": "person_01",
+  "receiver": "robot_01",
+
+  "type": "request",
+
+  "action": "retrieve",
+
+  "object": "object_07",
+
+  "evidence": [
+    "evt_184",
+    "evt_185",
+    "evt_186"
+  ],
+
+  "confidence": 0.96
+}
+这样：
+“指向杯子”
+和：
+“想让我拿杯子”
+不会混在一起。
+前者是 Event。
+后者是 Intent。
+这对可靠性非常重要。
+5. 表情也进入 Event/State
+例如一个人眉毛抬起、眼睛睁大、嘴部发生变化。
+系统不是直接：
+emotion = surprise
+而是：
+{
+  "type": "facial.change",
+
+  "actor": "person_01",
+
+  "features": {
+    "brow_raise": 0.82,
+    "eye_opening": 0.91,
+    "mouth_opening": 0.67
+  },
+
+  "confidence": 0.93
+}
+然后经过时间和上下文融合：
+Facial Event
++
+Voice Event
++
+Body Event
++
+Context
+        ↓
+Affective Hypothesis
+例如：
+possible_state:
+    surprise
+
+confidence:
+    0.78
+推断和观察仍然分开。
+6. 声音也完全统一
+例如系统听到一个人说：
+“等等。”
+同时检测到汽车靠近。
+那么不是简单输出：
+"等等"
+而是：
+Event A:
+    speech
+    actor = person_02
+    content = "等等"
+
+Event B:
+    vehicle.approaching
+    source = acoustic_17
+
+Relation:
+    acoustic_17
+        → located_near
+        → person_02
+于是 World Model 知道：
+语言事件
++
+环境事件
++
+空间关系
++
+时间关系
+而不是只有一行字幕。
+7. 多模态融合的核心机制
+我们现在可以定义：
+Fusion(Event₁ ... Eventₙ)
+        ↓
+Temporal Alignment
+        ↓
+Spatial Alignment
+        ↓
+Entity Matching
+        ↓
+Cross-modal Correlation
+        ↓
+Evidence Weighting
+        ↓
+Unified Event
+例如：
+Vision:
+手指向 Cup-07
+
+Gaze:
+视线 → Cup-07
+
+Speech:
+“这个”
+
+Body:
+身体朝向 Cup-07
+
+Context:
+之前正在讨论杯子
+最终：
+Unified Reference:
+"这个" = Cup-07
+而不是让语言模型单独猜。
+8. 时间轴正式加入
+我们需要三个时间概念：
+event_time
+observation_time
+processing_time
+因为现实系统存在延迟。
+例如：
+10.000s
+真实动作发生
+
+10.043s
+Camera 捕获
+
+10.067s
+Microphone 捕获
+
+10.091s
+融合完成
+
+10.105s
+World State 更新
+所以不能简单使用一个 timestamp。
+这对于未来实时机器人非常重要。
+9. 世界状态版本化
+每次 State 更新都生成版本：
+WorldState v1001
+
+        ↓ Event
+
+WorldState v1002
+
+        ↓ Event
+
+WorldState v1003
+因此我们天然获得：
+Current State
++
+Previous State
++
+Transition
+也就是说：
+AI 不仅知道“现在是什么”，还知道“为什么变成现在这样”。
+这也和我们之前讨论的 Recovery-as-Control 思路可以自然接上。
+10. 最终统一闭环
+现在整个架构可以收敛成：
+                    REAL WORLD
+                         │
+          ┌───────────────┐
+          ↓              ↓              ↓
+       AUDIO           VISION         OTHER
+          │              │              │
+          └───────────────┘
+                         ↓
+                   OBSERVATIONS
+                         ↓
+                      EVIDENCE
+                         ↓
+              ┌───────────┐
+              ↓                     ↓
+            EVENT                 STATE
+              │                     │
+              └───────────┘
+                         ↓
+                   RELATION GRAPH
+                         ↓
+                    WORLD STATE
+                         ↓
+              ┌───────────┐
+              ↓                     ↓
+           INTENT               PREDICTION
+              │                     │
+              └───────────┘
+                         ↓
+                       ACTION
+                         ↓
+                    REAL WORLD
+                         │
+                         └────────↺
+
+到这里，一个非常关键的架构性质已经出现：
+模态被统一了，但模态本身没有消失。
+AI 仍然知道：
+这条证据来自声音
+这条来自视觉
+这条来自眼神
+这条来自身体
+这条来自触觉
+但上层不需要分别编写：
+Vision Logic
+Gesture Logic
+Emotion Logic
+而是统一面对：
+Observation
+→ Evidence
+→ Event
+→ State
+→ Relation
+→ Intent
+这就是我们下一阶段可以直接落地成 TypeScript/Python Schema + JSON Schema + Event Bus + World State Engine 的基础。
+
+Event → State Transition Engine。
+这一层是整个架构的“骨架”。前面负责看见、听见、识别证据，这一层负责把连续变化组织成一个不会轻易混乱的世界状态。
+1. 核心模型
+不再让 Event 直接覆盖 State，而是经过一个明确的状态转换：
+Observation
+    ↓
+Evidence
+    ↓
+Event
+    ↓
+State Transition
+    ↓
+New State
+数学上可以抽象成：
+S(t+1) = F(S(t), E(t), C(t))
+其中：
+•	S(t) = 当前 World State
+•	E(t) = 新事件
+•	C(t) = 当前上下文
+•	F = State Transition Engine
+2. Event 分成三种基本类型
+这是下一步很重要的收敛。
+A. START
+某个状态开始。
+Person-01
+→ starts speaking
+
+Event:
+speech.start
+B. UPDATE
+状态发生变化。
+Person-01
+→ gaze changes
+→ Cup-07
+
+Event:
+gaze.update
+C. END
+状态结束。
+Person-01
+→ stops speaking
+
+Event:
+speech.end
+于是一个持续行为：
+speech.start
+    ↓
+speech.update
+    ↓
+speech.update
+    ↓
+speech.end
+可以形成完整生命周期。
+3. State 不应该被“覆盖”
+这一点尤其重要。
+错误方式：
+旧 State
+   ↓
+新 State
+   ↓
+旧 State 消失
+更合理：
+State₀
+  ↓ Event₁
+State₁
+  ↓ Event₂
+State₂
+  ↓ Event₃
+State₃
+因此每次变化实际上都是：
+Transition {
+    from
+    event
+    to
+}
+例如：
+Person-01
+standing
+   │
+   │ walk.start
+   ↓
+walking
+   │
+   │ reach.start
+   ↓
+reaching
+   │
+   │ grasp
+   ↓
+holding(Cup-07)
+这样系统天然知道行为是怎么发生的。
+4. State Machine 不应该只有一个状态
+现实世界是并行的。
+一个人可以同时：
+speaking
++
+walking
++
+looking_at(Cup)
++
+smiling
++
+holding(Phone)
+所以不能设计成
+Person = "walking"
+而应该：
+Person-01
+│
+├── locomotion = walking
+├── speech = speaking
+├── gaze = Cup-07
+├── hand_right = holding(Phone)
+├── facial_state = ...
+└── interaction = Person-02
+也就是：
+Composite State
+多个状态维度同时存在。
+5. 状态之间还存在关系
+例如：
+Person-01
+├── gaze → Cup-07
+├── hand → Cup-07
+├── speech → Robot-01
+└── body → Robot-01
+融合后：
+Intent:
+Request(Robot, Cup-07)
+因此 Intent 并不是某一个 Event 直接产生的。
+它是：
+多个 State
++
+多个 Event
++
+Temporal Context
++
+Relation
+        ↓
+Intent
+6. 冲突处理
+真实世界一定会出现冲突。
+例如：
+Camera:
+Person-01 → Cup-07
+
+Speech:
+“不是这个。”
+
+Gaze:
+→ Bottle-02
+此时系统不能立即：
+Intent = Cup-07
+而应该产生：
+Conflict {
+    hypothesis_A:
+        Cup-07
+
+    hypothesis_B:
+        Bottle-02
+
+    status:
+        unresolved
+}
+然后等待新的证据。
+例如：
+Person-01
+→ 手转向 Bottle-02
+于是：
+Bottle-02 confidence
+0.42 → 0.91
+冲突自动消解。
+7. “不知道”成为合法状态
+这一点我要特别保留。
+系统必须允许：
+UNKNOWN
+以及：
+UNCERTAIN
+CONFLICTED
+STALE
+LOST
+RECOVERING
+例如视觉暂时丢失一个人：
+Person-01
+state = LOST
+而不是：
+Person-01 = disappeared
+因为：
+传感器没有看到 ≠ 世界中的东西不存在。
+这对具身 AI 非常重要。
+8. State 生命周期
+我们可以正式定义：
+NEW
+ ↓
+ACTIVE
+ ↓
+UPDATED
+ ↓
+STALE
+ ↓
+LOST
+ ↓
+RECOVERED
+ ↓
+ACTIVE
+例如：
+Person-01 detected
+       ↓
+ACTIVE
+       ↓
+Camera blocked
+       ↓
+STALE
+       ↓
+still missing
+       ↓
+LOST
+       ↓
+voice detected
+       ↓
+RECOVERED
+此时声音又可以帮助视觉重新定位。
+这就是跨模态恢复。
+9. 于是出现一个非常重要的机制
+Cross-Modal Recovery
+例如：
+Vision:
+Person-01 lost
+但是：
+Audio:
+Speaker-01 detected
+Direction = 42°
+结合：
+last_known_position
++
+audio_direction
++
+Depth
+重新建立：
+Person-01
+position = estimated
+confidence = 0.83
+然后：
+Vision reacquired
+confidence = 0.97
+这意味着：
+一个传感器失效，不等于世界模型失效。
+10. 最终形成 State Transition Engine
+                  EVENT
+                    │
+                    ↓
+             Event Validator
+                    │
+                    ↓
+             Entity Resolver
+                    │
+                    ↓
+             Temporal Matcher
+                    │
+                    ↓
+             Relation Resolver
+                    │
+                    ↓
+             Conflict Detector
+                    │
+          ┌─────────┐
+          ↓                   ↓
+      Compatible           Conflict
+          │                 │
+          ↓                   ↓
+    State Transition      Hypothesis
+          │                 │
+          └─────────┘
+                    ↓
+               World State
+                    │
+                    ↓
+               Prediction
+                    │
+                    ↓
+                 Action
+11. 这时候我们的 World State 已经开始“活起来”
+举一个完整过程：
+t0
+Person-01
+standing
+idle
+
+t1
+speech.start
+“把那个给我”
+
+t2
+gaze → Cup-07
+
+t3
+hand → Cup-07
+
+t4
+speech continues
+“就是那个”
+
+t5
+robot begins approach
+
+t6
+Person-01 reaches
+
+t7
+robot hands Cup-07
+
+t8
+Person-01 grasps Cup-07
+
+t9
+interaction complete
+系统最终理解的不是九条孤立记录。
+而是：
+Interaction Episode
+Person-01
+    requested
+        ↓
+Cup-07
+    retrieved
+        ↓
+Interaction
+    Completed
+这就是从 Event Stream 进入 Episode Understanding。
+下一阶段
+现在已经有：
+├── Acoustic Understanding
+├── Visual Understanding
+├── Face / Gaze
+├── Body / Gesture
+├── Entity
+├── Evidence
+├── Event
+├── State
+├── Relation
+├── Intent
+└── State Transition Engine
+
+Episode / Interaction Memory。
+这一版我们解决一个核心问题：
+AI 不再只知道“现在发生什么”，而是知道“这一连串事件正在发生什么”。
+1. Episode 是什么？
+Event 是：
+“发生了一件事。”
+Episode 是：
+“这些事情共同构成了一个正在进行的过程。”
+例如：
+Event 1:
+Person → looks at cup
+
+Event 2:
+Person → points at cup
+
+Event 3:
+Person → says “把这个给我”
+
+Event 4:
+Robot → approaches cup
+
+Event 5:
+Robot → picks up cup
+
+Event 6:
+Robot → gives cup
+
+Event 7:
+Person → receives cup
+系统不应该只保留七条事件。
+它应该形成：
+Episode #204
+
+Type:
+object_request
+
+Actor:
+Person-01
+
+Agent:
+Robot-01
+
+Object:
+Cup-07
+
+Start:
+10.21s
+
+End:
+17.83s
+
+Status:
+Completed
+于是 AI 理解的是：
+Person-01 请求 Robot-01 递交 Cup-07，这次交互已经完成。
+2. Episode 具有生命周期
+DETECTED
+   ↓
+FORMING
+   ↓
+ACTIVE
+   ↓
+PAUSED
+   ↓
+RESUMED
+   ↓
+COMPLETED
+也允许：
+ABANDONED
+FAILED
+INTERRUPTED
+UNKNOWN
+例如：
+Person:
+“把那个给我。”
+
+Episode:
+FORMING
+
+Robot:
+开始寻找对象
+
+Episode:
+ACTIVE
+
+机器人没有找到目标
+
+Episode:
+INTERRUPTED
+
+重新观察
+
+Episode:
+RESUMED
+
+最终找到目标
+
+Episode:
+COMPLETED
+这比简单的 command-response 模型强很多。
+3. Episode 自动聚合 Event
+Episode Engine 根据几个维度判断事件是否属于同一个过程：
+Temporal proximity
++
+Shared actors
++
+Shared target
++
+Shared location
++
+Semantic relationship
++
+Causal relationship
+例如：
+A 看杯子
+A 指杯子
+A 说“这个”
+即使三个事件来自不同模块，也会聚合：
+Episode Candidate
+      ↓
+same actor
+same target
+same time window
+      ↓
+MERGE
+4. Interaction Graph
+Episode 内部进一步形成：
+Person-01
+     │
+     │ request
+     ↓
+Robot-01
+     │
+     │ retrieve
+     ↓
+Cup-07
+     │
+     │ transfer
+     ↓
+Person-01
+这就是：
+Interaction Graph
+它记录的不只是：
+谁看到了谁。
+而是：
+谁对谁做了什么，以及事情如何发展。
+5. Causality
+v0.4 可以开始引入非常轻量的因果关系。
+例如：
+Speech:
+“把杯子给我”
+        ↓
+Intent:
+retrieve(Cup)
+        ↓
+Robot action:
+approach(Cup)
+        ↓
+Robot action:
+grasp(Cup)
+        ↓
+Robot action:
+transfer(Cup)
+形成：
+CAUSE / ENABLE / RESULT
+但这里需要严格区分：
+Observation
+看到了机器人拿杯子。
+Causal hypothesis
+机器人拿杯子是为了回应请求。
+后者仍然是推断。
+因此：
+causal_confidence = 0.87
+不能伪装成确定事实。
+6. Episode Context Window
+现在 AI 获得一个新的上下文层：
+Current World
+      +
+Current Episode
+      +
+Recent Episodes
+      +
+Relevant Long-term Memory
+例如用户说：
+“还是刚才那个。”
+AI 不需要重新猜测。
+它可以找到：
+Previous Episode
+Object:
+Cup-07
+
+Current reference:
+“刚才那个”
+
+Resolution:
+Cup-07
+confidence = 0.94
+这就是时间连续性。
+7. Episode Memory 不等于永久记忆
+这里要做一个重要区分：
+Working Episode Memory
+        ↓
+Recent Interaction Memory
+        ↓
+Long-term Semantic Memory
+刚发生的事情：
+high detail
+过一段时间：
+Compressed
+最终可能只留下：
+“用户今天请求机器人递送杯子。”
+因此不会让世界模型无限膨胀。
+8. Episode Compression
+例如原始事件：
+E1 gaze
+E2 gesture
+E3 speech
+E4 approach
+E5 grasp
+E6 transfer
+E7 receive
+压缩后：
+Episode:
+Person requested Cup-07
+Robot retrieved and transferred it
+Status = completed
+但重要的是：
+原始 Event 仍然可以被重新访问。
+所以形成：
+Compressed Episode
+       │
+       ├── summary
+       ├── state changes
+       ├── causal hypotheses
+       └── source events
+这与我们之前讨论的可回溯结构非常契合。
+9. Episode Conflict
+现实世界还会出现：
+Episode A:
+Person requested Cup
+
+Episode B:
+Person rejected Cup
+如果发生：
+“不是这个杯子。”
+系统不能删除 Episode A。
+而应该：
+Episode A
+status = superseded
+
+Episode B
+status = active
+于是：
+Request(Cup-07)
+      ↓
+Correction
+      ↓
+Reject(Cup-07)
+      ↓
+Request(Cup-09)
+这实际上就是行为修正链。
+10. 最重要的新结构：Episode Chain
+多个 Episode 又可以组成更大的过程：
+Episode A
+    ↓
+Episode B
+    ↓
+Episode C
+    ↓
+Episode D
+例如：
+寻找钥匙
+   ↓
+找到钥匙
+   ↓
+打开门
+   ↓
+进入房间
+形成：
+Task / Activity Chain
+于是架构开始出现三个时间尺度：
+Event
+  ↓
+Episode
+  ↓
+Activity
+11. v0.4 完整架构
+                    REAL WORLD
+                        │
+             ┌──────────┴──────────┐
+             ↓                     ↓
+        Observations            Sensors
+             ↓
+          Evidence
+             ↓
+           Events
+             ↓
+      State Transition
+             ↓
+        World State
+             ↓
+      ┌──────┐
+      ↓             ↓
+   Relations      Intent
+      │            │
+      └──────┘
+             ↓
+       Episode Engine
+             ↓
+     Interaction Graph
+             ↓
+      Episode Memory
+             ↓
+       Activity Chain
+             ↓
+       Prediction
+             ↓
+          Action
+             ↓
+        REAL WORLD
+             ↺
+v0.4 的真正变化
+到 v0.3：
+AI 能理解状态变化。
+到了 v0.4：
+AI 开始理解状态变化之间形成的过程。
+这是一个很大的跃迁。
+它意味着：
+“他说了一句话”
+不再是最终单位。
+真正的单位开始变成：
+“一个人提出了请求
+→ AI 理解目标
+→ AI 执行动作
+→ 环境发生变化
+→ 人做出反馈
+→ 交互完成”
+这就是 Interaction Episode。
+Prediction / Anticipation Layer。
+这一版开始让 MWS 从“理解已经发生的世界”进入“理解世界正在往哪里发展”。
+核心变化是：
+v0.4 记住过程，v0.5 预测过程的下一步。
+但预测不是预言。它应该维护多个可能的未来状态，随着新证据不断收缩或重新展开。
+v0.5
+整体变成：
+Observation
+     ↓
+Evidence
+     ↓
+Event
+     ↓
+State
+     ↓
+Episode
+     ↓
+Trajectory
+     ↓
+Possible Futures
+     ↓
+Prediction
+     ↓
+Action
+     ↓
+New Observation
+     ↺
+1. Prediction 不直接预测“动作”
+这是 v0.5 最重要的设计原则。
+不要：
+看到人伸手
+↓
+预测：他一定要拿杯子
+而应该：
+Current State
+     ↓
+Possible Next States
+例如：
+F₁:
+Person → picks up Cup
+P = 0.61
+
+F₂:
+Person → points at Cup
+P = 0.24
+
+F₃:
+Person → turns away
+P = 0.15
+这三个都是暂时的未来假设。
+下一帧来了：
+hand → Cup
+于是：
+F₁: 0.61 → 0.89
+F₂: 0.24 → 0.08
+F₃: 0.15 → 0.03
+未来空间逐渐收敛。
+2. Future State Graph
+我们把预测表示为：
+Current State
+      │
+      ├────────→ Future A
+      │
+      ├────────→ Future B
+      │
+      └────────→ Future C
+继续展开：
+                    S₀
+              ┌──────┐
+              ↓      ↓      ↓
+             S₁A    S₁B    S₁C
+             / \      │      / \
+           S₂A S₂B   S₂C   S₂D S₂E
+这就是：
+Future State Graph
+而不是一条僵硬的预测线。
+3. Trajectory
+Episode Memory 已经知道：
+look
+ ↓
+point
+ ↓
+speak
+ ↓
+Reach
+v0.5 开始把它表示成：
+Trajectory T₀
+然后寻找相似动态：
+T₀
+ ↓
+historical patterns
+ ↓
+possible continuations
+例如：
+Trajectory:
+look → point → reach
+可能对应：
+Future:
+Grasp
+但也可能：
+Future:
+Withdraw
+所以预测仍然保持概率分布。
+4. Intent Prediction
+Intent 现在也从“识别”变成“预测”。
+例如：
+Current:
+Person looking at door
+Person walking toward door
+Hand approaching handle
+可以产生：
+Intent Hypothesis:
+
+open(Door)
+    0.76
+
+pass_through(Door)
+    0.17
+
+inspect(Door)
+    0.07
+注意：
+Intent ≠ Action。
+AI 认为某人可能准备开门，并不代表 AI 应该替他执行开门。
+5. Expected Event
+v0.5 增加：
+ExpectedEvent
+例如：
+Current:
+Robot approaching Cup
+
+Expected:
+hand_contact(Cup)
+如果下一刻真的发生：
+hand_contact(Cup)
+那么：
+prediction = confirmed
+如果发生完全不同的事情：
+Person pulls Cup away
+那么：
+prediction = violated
+这个机制非常重要。
+因为 AI 可以持续比较：
+预测
+vs
+现实
+从而不断改善自身世界模型。
+6. Prediction Error
+定义：
+Prediction Error =
+Expected State - Observed State
+例如：
+预测：
+Person → walks forward
+
+现实：
+Person → stops
+
+Error:
+High
+这时候系统不是简单说：
+“预测错了。”
+而是分析：
+Why?
+
+New Event:
+obstacle detected
+
+Therefore:
+prediction divergence explained
+于是：
+World Model Update
+7. Surprise Event
+有些事件无法被当前预测解释。
+例如：
+预测：
+Person continues walking
+
+突然：
+Person falls
+系统产生：
+Unexpected Event
+并提高：
+Observation Priority
+也就是：
+世界出现了模型没有预料到的变化，立即增加感知与推理资源。
+这会成为未来具身 AI 非常重要的机制。
+8. Attention Reallocation
+v0.5 可以开始动态调整感知资源：
+Prediction stable
+     ↓
+normal sensing
+如果：
+Prediction Error ↑
+则：
+camera resolution ↑
+audio analysis ↑
+depth sampling ↑
+tracking frequency ↑
+如果仍然无法解释：
+request additional observation
+这实际上形成：
+Predict → Observe → Compare → Reallocate
+而不是所有传感器永远以最高功率运行。
+这对 NeuroQuantis 这种强调能效的架构尤其有价值。
+9. 多模态预测
+真正强大的地方在这里。
+假设：
+视觉：
+Person reaches door
+
+声音：
+Door handle sound
+
+身体：
+Person orientation → Door
+
+环境：
+Door currently closed
+系统可以形成：
+Future:
+Door → open
+P = 0.88
+如果声音突然变成：
+door lock mechanism
+预测马上改变：
+Door open
+0.88 → 0.34
+
+Door remains closed
+0.12 → 0.66
+所以未来不是由某一个模型单独决定。
+而是：
+Audio
+Vision
+Body
+Gaze
+Environment
+History
+        ↓
+Future State Distribution
+10. Prediction Schema
+正式加入：
+{
+  "prediction_id": "pred_0042",
+
+  "source_state": "state_981",
+
+  "horizon": {
+    "min": 0.5,
+    "max": 3.0,
+    "unit": "seconds"
+  },
+
+  "hypotheses": [
+    {
+      "event": "grasp",
+      "target": "cup_07",
+      "probability": 0.71
+    },
+    {
+      "event": "withdraw",
+      "target": "cup_07",
+      "probability": 0.18
+    },
+    {
+      "event": "turn_away",
+      "probability": 0.11
+    }
+  ],
+
+  "evidence": [
+    "state_981",
+    "episode_204"
+  ],
+
+  "uncertainty": 0.21
+}
+11. 多时间尺度预测
+未来不能只有一个时间窗口。
+我们可以定义：
+Immediate
+0 ~ 1 sec
+
+Short
+1 ~ 10 sec
+
+Near
+10 sec ~ 1 min
+
+Episode
+1 ~ 10 min
+
+Activity
+10 min+
+例如：
+Immediate:
+hand contacts cup
+
+Short:
+cup transferred
+
+Near:
+person leaves table
+
+Episode:
+interaction completed
+不同预测不互相覆盖。
+12. Prediction 与 Action 分离
+这一点必须保持。
+Prediction
+    ↓
+Possible Futures
+    ↓
+Decision Layer
+    ↓
+Action
+不是
+Prediction
+    ↓
+automatic action
+例如：
+Prediction:
+Person may cross road
+并不意味着机器人立即移动。
+它还要考虑：
+safety
+task
+rules
+environment
+user intent
+confidence
+然后才能进入 Action Layer
+v0.5 完整闭环
+                    REAL WORLD
+                         │
+                         ↓
+                  MULTIMODAL SENSE
+                         │
+                         ↓
+                      EVIDENCE
+                         │
+                         ↓
+                       EVENT
+                         │
+                         ↓
+                       STATE
+                         │
+                         ↓
+                      EPISODE
+                         │
+                         ↓
+                    TRAJECTORY
+                         │
+                         ↓
+              ┌────────────────────┐
+              │ FUTURE STATE GRAPH │
+              └─────────┬──────────┘
+                        ↓
+                MULTIPLE HYPOTHESES
+                        │
+              ┌─────────┴─────────┐
+              ↓                   ↓
+        EXPECTED EVENT       INTENT HYPOTHESIS
+              │                   │
+              └─────────┘
+                        ↓
+                 OBSERVE REALITY
+                        ↓
+              ┌─────────┐
+              ↓                   ↓
+          MATCHED              DIVERGED
+              │                   │
+              ↓                   ↓
+        CONFIRM MODEL       PREDICTION ERROR
+                                  ↓
+                         ATTENTION REALLOCATION
+                                  ↓
+                            NEW OBSERVATION
+                                  ↺
+v0.5 的核心跃迁
+“我看见了什么？”
+发展到：
+“刚才发生了什么？”
+再到：
+“根据目前的发展，接下来可能发生什么？”
+但真正重要的是最后这一点：
+它永远保留未来的开放性。
+不是把未来压成一个答案，而是维护一个不断被现实修正的 Future State Distribution。
+Active Perception / World Inquiry（主动感知 / 世界询问层）。
+这一版的关键变化是：
+v0.5：世界发生什么，AI 能预测。
+v0.6：AI 开始决定，为了理解世界，下一刻应该看什么、听什么、确认什么。
+它不再只是一个被动传感器集合，而形成真正的 “感知闭环”。
+REAL WORLD
+    ↓
+MULTIMODAL SENSE
+    ↓
+EVIDENCE
+    ↓
+EVENT
+    ↓
+STATE
+    ↓
+EPISODE
+    ↓
+TRAJECTORY
+    ↓
+FUTURE STATE GRAPH
+    ↓
+MULTIPLE HYPOTHESES
+    ↓
+┌───────────────┐
+│      ACTIVE PERCEPTION      │
+│                              │
+│  Where is uncertainty?       │
+│  What could resolve it?      │
+│  Which observation is best?  │
+└──────────────┘
+               ↓
+       OBSERVATION REQUEST
+               ↓
+     SENSOR / BODY / HUMAN
+               ↓
+        NEW OBSERVATION
+               ↓
+            EVIDENCE
+               ↓
+        STATE UPDATE
+               ↓
+          v0.5 LOOP
+1. 新增核心对象：Uncertainty Field
+v0.6 不再只保存
+World State
+而是同时维护：
+World State
++
+Uncertainty
++
+Hypotheses
+例如：
+Person-07
+├─ location: 2.3m       confidence 0.96
+├─ speaking: true       confidence 0.99
+├─ looking_at: Cup-02   confidence 0.61
+├─ intention:
+│    ├─ request_cup     0.52
+│    ├─ pointing        0.31
+│    └─ unknown         0.17
+└─ uncertainty:
+     ├─ target_identity  0.38
+     └─ intention        0.48
+这里非常重要：
+不确定性不是错误。
+它本身就是 World Model 的状态。
+2. Observation Request
+AI第一次拥有：
+“我现在需要获得什么信息？”
+这个对象。
+{
+  "request_id": "OBS-000184",
+  "target": "Person-07",
+  "question": "What is Person-07 looking at?",
+  "modality": [
+    "vision",
+    "gaze",
+    "body_pose"
+  ],
+  "region": {
+    "x": 0.62,
+    "y": 0.44,
+    "radius": 0.18
+  },
+  "time_window": "0-800ms",
+  "expected_hypotheses": [
+    "Cup-02",
+    "Door-01",
+    "Robot-01",
+    "Unknown"
+  ],
+  "expected_information_gain": 0.81,
+  "cost": 0.12,
+  "urgency": 0.67
+}
+因此不再只是：
+Sense → Understand
+而变成：
+Sense
+ ↓
+Understand
+ ↓
+Uncertainty
+ ↓
+Ask
+ ↓
+Sense Again
+3. Information Gain Engine
+这是 v0.6 的核心。
+系统面对多个可能的观察：
+A：放大人物脸部
+B：追踪眼睛方向
+C：观察手部
+D：旋转摄像头
+E：使用麦克风定位
+F：询问人类
+不会简单选择“最强传感器”。
+而是计算：
+Observation Value
+=
+Expected Information Gain
+÷
+Observation Cost
+进一步：
+Score =
+Information Gain
+× Relevance
+× Urgency
+× Temporal Value
+÷ Cost
+于是系统可能发现：
+Zoom Face
+Information Gain = 0.21
+Cost             = 0.43
+
+Track Gaze
+Information Gain = 0.78
+Cost             = 0.12
+
+Observe Hand
+Information Gain = 0.64
+Cost             = 0.19
+于是：
+SELECT → Track Gaze
+不是因为“眼睛更重要”，而是因为：
+它最有可能改变当前世界模型。
+4. Candidate Observation Graph
+v0.6 不应该只生成一个观察动作。
+而应该建立：
+Current Uncertainty
+        ↓
+Observation Candidates
+        ↓
+      Graph
+例如：
+                ┌─ Camera Zoom
+                │
+Uncertainty ────┼─ Gaze Tracking ★
+                │
+                ├─ Hand Tracking
+                │
+                ├─ Audio Localization
+                │
+                └─ Human Query
+每个候选节点都有：
+expected_gain
+cost
+latency
+reliability
+coverage
+reversibility
+最终选择：
+argmax ObservationUtility
+5. Active Sensor Control
+于是视觉、听觉和身体第一次统一起来。
+Vision
+look_at(target)
+zoom(region)
+track(face)
+track(hand)
+track_object
+increase_frame_rate
+change_camera_angle
+depth_focus(region)
+Audio
+beamform(direction)
+focus_source
+track_speaker
+increase_sampling_resolution
+listen_for_event
+separate_source
+Embodied
+如果 AI 有身体：
+turn_head(direction)
+move_camera
+step_closer
+change_position
+inspect_object
+这里有一个关键区分：
+ACTION
+和：
+PERCEPTION ACTION
+不能混为一谈。
+例如：
+拿起杯子
+是任务 Action。
+而：
+移动摄像头观察杯子底部
+是 Perception Action。
+后者的目的不是改变世界，而是：
+减少对世界的未知。
+6. Human Inquiry
+v0.6 还允许一个特殊传感器：
+HUMAN
+当机器自身观察成本太高时，可以直接询问人。
+例如：
+Hypothesis:
+A = 用户要拿杯子       0.44
+B = 用户要拿手机       0.39
+C = 其他               0.17
+系统可以判断：
+视觉继续观察：
+gain = 0.23
+cost = 0.42
+
+询问：
+gain = 0.91
+cost = 0.08
+于是：
+ASK:
+“你是要拿杯子还是手机？”
+但只有在信息价值足够高时才询问。
+因此：
+询问不是默认策略。
+它只是 Active Perception 的一种 observation channel。
+7. Observation → Evidence
+这里继续保持我们之前的核心原则：
+Observation ≠ Truth
+例如 AI 转动摄像头后看到：
+Hand → Cup
+并不能直接写：
+Intent = Take Cup
+而是：
+Observation
+    ↓
+Evidence
+    ↓
+Hypothesis Update
+    ↓
+State Update
+    ↓
+Intent Update
+例如：
+Evidence:
+Person-07 hand trajectory intersects Cup-02
+
+Evidence confidence:
+0.93
+
+Intent hypotheses:
+Take Cup     0.71 → 0.86
+Point Cup    0.19 → 0.09
+Other        0.10 → 0.05
+这让整个系统保持可解释的证据链。
+8. Prediction Error → Active Perception
+这里把 v0.5 和 v0.6 真正接起来。
+v0.5：
+Predict
+ ↓
+Observe
+ ↓
+Compare
+ ↓
+Prediction Error
+v0.6：
+Prediction Error
+       ↓
+Uncertainty Increase
+       ↓
+Generate Observation Candidates
+       ↓
+Select Best Observation
+       ↓
+Observe
+       ↓
+Update World Model
+所以：
+Prediction Error 不只是“发现预测错了”。
+它现在会直接改变：
+下一步感知策略。
+9. 一个完整例子
+现实：
+一个人走进房间。
+
+Person-01 detected
+继续：
+Person-01 → walking
+Person-01 → looking toward table
+v0.5预测：
+Possible Future:
+
+A → approach table       0.54
+B → sit down             0.27
+C → turn toward robot    0.19
+此时观察到：
+Person changes direction
+预测误差上升。
+v0.6启动：
+UNCERTAINTY ↑
+候选：
+Observe gaze       gain 0.76
+Track hands        gain 0.62
+Audio localization gain 0.31
+Wait               gain 0.08
+选择：
+TRACK GAZE
+结果：
+gaze → Cup-02
+再观察：
+hand → Cup-02
+于是：
+Intent hypothesis:
+
+take_cup = 0.91
+世界模型更新：
+Person-01
+├─ walking
+├─ approaching_table
+├─ looking_at Cup-02
+├─ reaching_for Cup-02
+└─ intent hypothesis: take_cup
+整个过程没有任何一步是：
+“模型猜到了，所以直接当事实。”
+猜测
+→ 主动获取证据
+→ 修正
+→ 再观察
+→ 再修正
+v0.6 完整闭环
+现在我们可以把整个系统正式写成：
+                    REAL WORLD
+                        │
+                        ▼
+              MULTIMODAL SENSING
+                        │
+                        ▼
+                     EVIDENCE
+                        │
+                        ▼
+                      EVENT
+                        │
+                        ▼
+                      STATE
+                        │
+                        ▼
+                    EPISODE
+                        │
+                        ▼
+                   TRAJECTORY
+                        │
+                        ▼
+              FUTURE STATE GRAPH
+                        │
+                        ▼
+              MULTIPLE HYPOTHESES
+                        │
+                        ▼
+                 UNCERTAINTY MAP
+                        │
+                        ▼
+           OBSERVATION CANDIDATE GRAPH
+                        │
+                        ▼
+              INFORMATION GAIN
+                        │
+                        ▼
+              OBSERVATION REQUEST
+                        │
+          ┌──────────────┐
+          ▼             ▼             ▼
+       CAMERA         AUDIO         HUMAN
+          │             │             │
+          └──────────────┘
+                        ▼
+                 NEW OBSERVATION
+                        │
+                        ▼
+                     EVIDENCE
+                        │
+                        ▼
+                 WORLD STATE UPDATE
+                        │
+                        ▼
+                PREDICTION ERROR
+                        │
+                        └──────────→ ACTIVE PERCEPTION
+11. v0.6 最重要的新能力
+到这里，已经发生了一次本质变化：
+v0.1
+听见 / 看见
+v0.2
+理解事件
+v0.3
+形成世界状态
+v0.4
+理解连续过程
+v0.5
+预测世界下一步
+v0.6
+主动决定如何理解世界
+所以它开始具备一个非常关键的闭环：
+不是“世界给 AI 信息”，而是 AI 根据当前世界状态主动寻找缺失的信息。
+v0.6 核心数据关系
+WorldState
+    │
+    ├── Uncertainty
+    │
+    ├── Hypotheses
+    │
+    └── Prediction
+            │
+            ▼
+     ObservationNeed
+            │
+            ▼
+     ObservationRequest
+            │
+            ▼
+     PerceptionAction
+            │
+            ▼
+       Observation
+            │
+            ▼
+         Evidence
+            │
+            ▼
+      State Transition
+v0.7：Active World Modeling / Counterfactual Exploration（主动世界建模 / 反事实探索）。
+v0.6 解决的是：
+“我现在应该观察什么？”
+v0.7 再往前一步：
+“如果我观察、等待、移动、询问或采取不同动作，世界可能分别怎样发展？”
+因此 MWS 开始从 主动感知 进入 主动探索世界模型。
+v0.7 核心结构
+                    REAL WORLD
+                         │
+                         ▼
+                 MULTIMODAL SENSE
+                         │
+                         ▼
+                      EVIDENCE
+                         │
+                         ▼
+                 WORLD STATE vN
+                         │
+             ┌───────────┐
+             ▼                       ▼
+        PREDICTION              UNCERTAINTY
+             │                       │
+             └───────────┘
+                         ▼
+                EXPLORATION ENGINE
+                         │
+             ┌────────────┐
+             ▼           ▼            ▼
+        OBSERVE       WAIT         ACT
+             │           │            │
+             └────────────┘
+                         ▼
+                COUNTERFACTUAL
+                   WORLD MODEL
+                         │
+                         ▼
+                FUTURE TRAJECTORIES
+                         │
+                         ▼
+                OUTCOME EVALUATION
+                         │
+                         ▼
+                 SELECT PATH
+                         │
+                         ▼
+                  REAL ACTION
+                         │
+                         ▼
+                 NEW WORLD STATE
+
+1. 从 Observation 到 Exploration
+v0.6：
+Uncertainty
+    ↓
+What should I observe?
+v0.7：
+Uncertainty
+    ↓
+What could I do to resolve it?
+    ↓
+What would happen under each option?
+因此候选不再只是：
+Camera Zoom
+Gaze Tracking
+Audio Focus
+Ask Human
+而扩展为：
+OBSERVE
+WAIT
+MOVE
+ASK
+INTERACT
+ACT
+但这里仍然有一个关键原则：
+预测一个行动的后果，不等于执行这个行动。
+2. Counterfactual World Model
+v0.7 引入：
+Counterfactual Branch
+即：
+如果发生 X，世界会怎样？
+例如当前：
+Person-01
+    ↓
+looking_at Cup-02
+系统可以生成：
+Branch A
+Person reaches Cup
+    ↓
+Cup grasped
+
+Branch B
+Person turns away
+    ↓
+Cup remains
+
+Branch C
+Robot approaches Cup
+    ↓
+Person changes trajectory
+
+Branch D
+Ask person
+    ↓
+Intent becomes explicit
+这些都是：
+模型内部模拟。
+还没有发生在现实世界。
+3. Future Trajectory Tree
+v0.5 已经有 Future State Graph。
+v0.7 将其升级成：
+Future Trajectory Graph
+区别在于：
+v0.5：
+现在
+ ├─ A 60%
+ ├─ B 25%
+ └─ C 15%
+v0.7：
+Current State
+│
+├── Observe
+│    ├── A
+│    │   ├── A1
+│    │   └── A2
+│    └── B
+│
+├── Wait
+│    ├── C
+│    └── D
+│
+├── Ask
+│    └── E
+│
+└── Act
+     ├── F
+     └── G
+于是系统开始比较：
+路径
+→ 未来状态
+→ 不确定性变化
+→ 任务相关结果
+→ 资源成本
+4. Exploration Value
+v0.7 需要一个新的核心量：
+Exploration Value
+不是简单追求“最有可能”。
+而是评价：
+探索价值
+=
+信息收益
++
+未来收益
++
+不确定性降低
++
+模型改进价值
+-
+时间成本
+-
+计算成本
+-
+行动成本
+因此一个概率只有 30% 的路径，也可能比 80% 的路径更值得探索。
+例如：
+Path A
+Probability       0.80
+Information Gain  0.10
+Cost              0.20
+
+Path B
+Probability       0.35
+Information Gain  0.82
+Cost              0.15
+系统可能选择：
+Path B
+因为它能够显著改变后续世界模型。
+这就是从：
+prediction
+转向：
+exploration。
+5. Epistemic vs World Action
+这里必须增加一个重要区分。
+Epistemic Action
+为了知道更多：
+看
+听
+靠近观察
+询问
+改变观察角度
+World Action
+为了改变现实：
+拿东西
+移动物体
+打开门
+递东西
+执行任务
+因此：
+Action
+├── Epistemic Action
+└── World Action
+两者都可能影响世界，但目的不同。
+这会成为未来具身 AI 非常重要的基础。
+6. Belief State
+v0.7 正式引入：
+Belief State
+注意：
+Belief State ≠ World State
+World State：
+目前模型认为现实是什么
+Belief State：
+模型认为现实可能是什么
+例如：
+WORLD STATE
+
+Person-01
+location = 2.4m
+同时：
+BELIEF STATE
+
+Intent:
+take_cup      0.58
+ask_robot      0.27
+leave_room     0.15
+这样就不会把：
+“我认为”
+错误写成：
+“现实就是”
+7. Belief Revision
+每一次新证据进入后：
+Old Belief
+    ↓
+New Evidence
+    ↓
+Likelihood Update
+    ↓
+New Belief
+例如：
+After
+
+take_cup     0.83
+ask_robot    0.11
+leave_room   0.06
+但不会直接：
+Intent = take_cup
+直到证据足够。
+8. Model Disagreement
+v0.7 还应该允许：
+World Model A
+World Model B
+World Model C
+同时存在。
+例如视觉模型：
+Cup
+0.76
+语言模型：
+Bottle
+0.63
+动作模型：
+Unknown object
+0.51
+不应该强制立即选一个。
+而是：
+CONFLICTED BELIEF
+然后进入：
+Exploration
+    ↓
+Which observation best separates A/B/C?
+这和 v0.6 的 Active Perception 完全连接起来。
+9. Model-Based Inquiry
+现在可以定义一个新的系统循环：
+WORLD STATE
+    ↓
+BELIEF STATE
+    ↓
+MULTIPLE POSSIBLE MODELS
+    ↓
+COUNTERFACTUAL SIMULATION
+    ↓
+CANDIDATE TRAJECTORIES
+    ↓
+EXPLORATION VALUE
+    ↓
+SELECT OBSERVATION / ACTION
+    ↓
+REAL WORLD
+    ↓
+NEW EVIDENCE
+    ↓
+BELIEF REVISION
+    ↓
+MODEL UPDATE
+这已经非常接近现代世界模型系统的核心闭环。
+10. 一个完整实例
+现实：
+Person-01
+站在桌子旁
+看向机器人
+手放在桌面
+当前：
+Intent hypotheses
+
+ask_robot     0.46
+take_cup      0.37
+leave         0.17
+v0.6 会问：
+应该观察什么？
+v0.7 会进一步模拟：
+Branch A
+Track Gaze
+    ↓
+gaze → robot
+    ↓
+speech begins
+    ↓
+ask_robot ↑
+Branch B
+Track Hand
+    ↓
+hand → cup
+    ↓
+reach
+    ↓
+take_cup ↑
+Branch C
+Wait 1 sec
+    ↓
+movement direction becomes clear
+Branch D
+Ask:
+“需要我帮忙吗？”
+系统比较：
+              Info Gain   Cost   Latency
+Gaze             0.71     0.12     low
+Hand             0.68     0.15     low
+Wait             0.51     0.02     low
+Ask              0.91     0.08     medium
+于是可能选择：
+ASK
+但这里出现一个重要变化：
+系统不只是选择观察方式。
+它已经在比较：
+观察世界、等待世界、询问世界、改变自身位置、与世界交互。
+这就是 Exploration。
+11. v0.7 数据结构
+可以正式加入：
+{
+  "exploration_id": "EXP-00042",
+  "source_state": "WORLD-1842",
+  "belief_state": "BELIEF-921",
+  "candidates": [
+    {
+      "type": "observe",
+      "action": "track_gaze",
+      "expected_information_gain": 0.71
+    },
+    {
+      "type": "observe",
+      "action": "track_hand",
+      "expected_information_gain": 0.68
+    },
+    {
+      "type": "wait",
+      "duration": 1.0,
+      "expected_information_gain": 0.51
+    },
+    {
+      "type": "ask",
+      "question": "Can I help?",
+      "expected_information_gain": 0.91
+    }
+  ],
+  "selected": "ask",
+  "predicted_outcomes": [],
+  "actual_outcome": null
+}
+然后现实反馈回来：
+actual_outcome
+系统比较：
+Predicted Outcome
+        ↕
+Actual Outcome
+形成新的：
+Model Error
+于是 v0.7 又回馈给：
+Prediction
++
+Active Perception
++
+World Model
+12. v0.7 完整架构
+                         REAL WORLD
+                              │
+                              ▼
+                     MULTIMODAL SENSE
+                              │
+                              ▼
+                          EVIDENCE
+                              │
+                              ▼
+                           EVENTS
+                              │
+                              ▼
+                       WORLD STATE
+                              │
+                 ┌─────────────┐
+                 ▼                         ▼
+           EPISODE MEMORY            BELIEF STATE
+                 │                         │
+                 ▼                         ▼
+            TRAJECTORY              MULTIPLE MODELS
+                 │                         │
+                 └─────────────┘
+                              ▼
+                    FUTURE STATE GRAPH
+                              │
+                              ▼
+                 COUNTERFACTUAL SIMULATION
+                              │
+                              ▼
+                  EXPLORATION CANDIDATES
+                              │
+              ┌───────────────┼───────────────┐
+              ▼               ▼               ▼
+           OBSERVE           WAIT            ACT
+              │               │               │
+              ├───────────────┼───────────────┤
+              ▼               ▼               ▼
+          EPISTEMIC       TEMPORAL         WORLD
+           ACTION          ACTION          ACTION
+              │               │               │
+              └───────────────┼───────────────┘
+                              ▼
+                    EXPLORATION VALUE
+                              │
+                              ▼
+                     SELECTED PATH
+                              │
+                              ▼
+                         REAL WORLD
+                              │
+                              ▼
+                       NEW EVIDENCE
+                              │
+                              ▼
+                      BELIEF REVISION
+                              │
+                              ▼
+                       MODEL UPDATE
+                              │
+                              └──────────────→ LOOP
+的演化已经出现一个很清晰的梯度
+v0.1  Sense
+      ↓
+v0.2  Event
+      ↓
+v0.3  State
+      ↓
+v0.4  Episode
+      ↓
+v0.5  Prediction
+      ↓
+v0.6  Active Perception
+      ↓
+v0.7  Exploration
+所以 v0.7 的核心不是“增加一个模块”。
+而是第一次形成：
+World Model → Counterfactuals → Exploration → Reality → Model Update
+这意味着已经开始具备一种非常关键的能力：
+它可以通过与现实进行有目的的交互来改善自己对现实的模型。
+v0.8：World Model Learning / Self-Improving Model（世界模型学习与自我改进）。
+这一版将 MWS 从主动探索推进到模型的持续学习。
+v0.6，系统决定下一步观察什么。
+v0.7，系统模拟不同探索路径可能产生的结果。
+v0.8，系统开始从预测误差、真实交互结果和长期事件序列中，学习世界的变化规律，并据此修正自己的模型。
+关键不只是让预测越来越准确，而是让系统能够识别：究竟是一次判断错了、一个模型存在系统性偏差，还是原有模型已经无法充分描述正在发生的变化。
+一、v0.8 总体架构
+                    REAL WORLD
+                         │
+                         ▼
+                 MULTIMODAL SENSE
+                         │
+                         ▼
+                      EVIDENCE
+                         │
+                         ▼
+                 EVENT / STATE
+                         │
+                         ▼
+                   EPISODE MEMORY
+                         │
+                         ▼
+                  PREDICTION ENGINE
+                         │
+                         ▼
+                EXPLORATION ENGINE
+                         │
+                         ▼
+                  REAL INTERACTION
+                         │
+                         ▼
+                   ACTUAL OUTCOME
+                         │
+             ┌────────────┐
+             ▼                       ▼
+      PREDICTION ERROR         OUTCOME MEMORY
+             │                       │
+             └────────────┘
+                         ▼
+                  LEARNING ENGINE
+                         │
+          ┌───────────────┐
+          ▼              ▼              ▼
+     MODEL UPDATE   RULE DISCOVERY   DRIFT DETECTION
+          │              │              │
+          └───────────────┘
+                         ▼
+                  MODEL EVALUATION
+                         │
+                         ▼
+                 WORLD MODEL vN+1
+                         │
+                         ▼
+               FUTURE PREDICTION
+                         │
+                         └───────→ LOOP
+这里有一个基础原则：
+新证据可以改变系统对世界的理解，但不应自动覆盖过去的证据。
+过去发生了什么、系统当时如何理解、现在又如何理解，应当能够分别追溯。
+二、核心模块：World Model Learning Engine
+v0.8 新增五个核心模块。
+模块	职责	核心问题
+Prediction Error Analyzer	分析预测与现实的差异	错在哪里？
+Experience Replay	重放过去的事件与交互	过去是否也出现过类似情况？
+Rule Discovery	发现重复出现的变化规律	是否存在此前未知的规律？
+Model Adaptation	修正模型参数、结构或适用范围	应该如何更新模型？
+Model Evaluation	验证更新后的模型	新模型是否真的更好？
+这五个模块不是简单的串行流水线。
+例如，某次预测误差可能需要重新检查传感器证据，而不需要训练模型。另一种情况则可能需要重新学习对象运动规律。
+因此，学习引擎首先要判断需要改变的是哪一层。
+三、Prediction Error：从发现错误到定位原因
+v0.7 已经能够比较预测结果与实际结果。
+v0.8 进一步把误差分类。
+PREDICTION ERROR
+       │
+       ├── E1: Observation Error
+       │       传感器观测不准确或不完整
+       │
+       ├── E2: State Estimation Error
+       │       当前世界状态估计不准确
+       │
+       ├── E3: Transition Model Error
+       │       对状态如何变化的预测错误
+       │
+       ├── E4: Intent Prediction Error
+       │       对主体意图的推断错误
+       │
+       ├── E5: Causal Model Error
+       │       对因素之间关系的假设不成立
+       │
+       └── E6: Distribution Shift
+               当前环境与历史经验明显不同
+实例：机器人预测杯子运动
+系统观察到：
+Cup-02
+Position: (0.4, 0.2, 0.8)
+Velocity: approaching zero
+模型预测一秒后：
+Position: (0.4, 0.2, 0.8)
+实际观测却是：
+Position: (0.6, 0.2, 0.8)
+系统不应立刻断定运动模型失效。
+它需要检查：
+1.	摄像头是否移动？
+2.	深度估计是否发生变化？
+3.	是否有外力作用于杯子？
+4.	杯子的运动模型是否不适用于当前情况？
+最终可能发现：杯子被桌面上的移动物体碰到。
+那么需要更新的可能是物体间相互作用模型，而不是简单调整杯子的速度预测参数。
+这就是误差定位的价值。
+四、Experience Replay：让过去重新参与学习
+v0.8 将 v0.4 的 Episode Memory 与 v0.7 的 Exploration Memory 接通。
+记忆不再只是回答：
+以前发生过什么？
+它还可以帮助回答：
+哪些过去的经历能够检验当前模型？
+新的学习数据结构：
+Experience Record
+├── experience_id
+├── timestamp
+├── initial_world_state
+├── observations
+├── events
+├── actions
+├── predicted_outcomes
+├── actual_outcomes
+├── prediction_errors
+├── model_version
+└── evidence_references
+例如，机器人在不同房间里观察过杯子的运动。
+Episode-001: 杯子被轻轻推动
+Episode-018: 杯子被较大外力推动
+Episode-046: 杯子在倾斜表面移动
+Episode-073: 杯子受到另一个物体碰撞
+系统可以重新分析这些 Episode，寻找当前模型无法解释的共同点。
+Replay 不等于重复训练全部数据
+可以根据以下因素挑选经验：
+•	与当前场景的相关程度
+•	是否包含较大的预测误差
+•	是否能区分竞争中的模型
+•	是否包含此前未覆盖的条件
+•	数据质量与来源可靠性
+这样既能利用长期经验，也能避免每次更新都重放整个记忆库。
+五、Rule Discovery：从事件序列中发现规律
+这是 v0.8 的关键升级之一。
+系统不应只记住具体事件，还应该能够从多个事件中提出新的规律假设。
+例如：
+观察 1：人物伸手，杯子随后移动
+观察 2：人物改变抓握位置，杯子旋转
+观察 3：人物放松抓握，杯子停止移动
+系统可以提出：
+Hypothesis H-17:
+
+Cup motion is associated with
+the person's hand movement and grip.
+注意，这仍然是规律假设，而不是已经证明的因果定律。
+接下来，系统需要判断：
+•	相关现象是否重复出现？
+•	是否存在其他合理解释？
+•	不同环境下是否仍然成立？
+•	有没有与该假设相矛盾的证据？
+•	是否需要进行新的观察或实验？
+可以将发现的规律分为三类：
+类型	内容	例子
+统计规律	变量之间重复出现的关联	手部移动时，杯子更可能移动
+动态规律	状态随时间的变化模式	物体受力后产生位移
+因果假设	某个因素可能导致某种变化	手部施力导致杯子移动
+系统不能仅凭时间先后或相关性，就把统计规律升级为因果关系。
+如果要判断因果关系，就需要额外的证据、对照条件，或者经过设计的干预。
+六、Model Adaptation：模型究竟如何改变？
+并非所有学习都需要重新训练整个世界模型。
+v0.8 将模型更新划分为四种方式。
+A. Parameter Update
+适用于模型结构基本正确，但参数估计不准确的情况。
+Old:
+Predicted acceleration = 0.10
+
+Observed:
+Acceleration = 0.18
+
+Action:
+Update parameter estimates
+B. Representation Update
+适用于系统发现现有特征无法充分描述现实。
+例如，原模型只追踪物体的位置和速度，后来发现抓握状态对运动预测也很重要。
+Before:
+Object = Position + Velocity
+
+After:
+Object = Position
+       + Velocity
+       + Contact State
+       + Applied Force Estimate
+C. Structural Update
+适用于原有模型缺少重要关系。
+例如，原来只预测单个物体的运动，后来需要显式建模多个物体之间的碰撞与接触。
+Single-Object Dynamics
+          ↓
+Interaction-Aware Dynamics
+D. Model Scope Update
+适用于原模型只在特定条件下成立。
+例如：
+Model A:
+Valid on flat surfaces
+
+New evidence:
+Model A fails on inclined surfaces
+系统可以为不同条件建立适用范围，而不是把原模型完全删除。
+Model A
+├── Valid: flat surface
+└── Unverified: inclined surface
+
+Model B
+├── Valid: inclined surface
+└── Evidence: limited
+v0.8 的目标不是让一个模型解释一切，而是让系统知道现有模型能够解释什么、不能解释什么，以及何时需要新的模型。
+七、Model Versioning：保留模型的演化轨迹
+每次模型发生重要变化，都生成新的版本。
+WORLD MODEL
+│
+├── WM-1.0
+│    └── 基础物体运动模型
+│
+├── WM-1.1
+│    └── 修正速度估计
+│
+├── WM-1.2
+│    └── 加入接触状态
+│
+├── WM-1.3
+│    └── 加入物体间相互作用
+│
+└── WM-2.0
+     └── 重新组织动态关系模型
+每个版本应记录：
+Model Version
+├── parent_version
+├── changes
+├── supporting_evidence
+├── known_limitations
+├── evaluation_results
+├── affected_predictions
+└── rollback_reference
+这里采用版本化更新，而不是直接覆盖旧模型。
+这样可以比较不同版本的效果，定位性能退化原因，并在必要时恢复到先前版本。
+需要注意：恢复模型版本不等于撤销现实世界中已经发生的行动。 两者属于不同的操作层。
+八、Model Evaluation：新模型是否真的更好？
+这是自我改进闭环不可缺少的一环。
+模型提出更新后，不能因为它解释了刚才的一次错误，就认为更新成功。
+它需要接受独立验证。
+NEW MODEL CANDIDATE
+        │
+        ▼
+HISTORICAL REPLAY
+        │
+        ▼
+HELD-OUT EVALUATION
+        │
+        ▼
+CONDITION-SPECIFIC TESTS
+        │
+        ▼
+COMPARE WITH PREVIOUS MODEL
+        │
+        ├── Better → Promote
+        │
+        ├── Mixed  → Conditional Use
+        │
+        └── Worse  → Reject / Roll Back
+评估指标可以包括：
+指标	用途
+Prediction Error	衡量预测偏差
+Calibration	检查置信度是否与实际正确率相符
+Generalization	检查新环境中的表现
+Robustness	检查噪声、遮挡及环境变化下的表现
+Coverage	检查模型能够有效处理的情况
+Computational Cost	衡量推理与更新的资源开销
+Uncertainty Quality	检查模型是否能正确表达未知
+不同模型可能各有所长。
+例如：
+Model A:
+日常环境预测准确率较高
+
+Model B:
+陌生环境表现更稳定
+系统可以根据环境选择适用模型，而不是强行宣布其中一个模型在所有情况下都更好。
+九、Drift Detection：发现世界正在改变
+世界模型不能假设环境永远不变。
+例如，机器人原本在普通办公室运行，后来环境变成：
+•	灯光条件发生变化
+•	家具重新布置
+•	新的人员进入
+•	物体的运动方式改变
+•	传感器逐渐产生偏移
+v0.8 新增：
+Model Drift Detector
+Recent Prediction Errors
+          │
+          ▼
+Compare with Historical Baseline
+          │
+          ▼
+Detect Persistent Change
+          │
+          ├── Random Noise
+          ├── Sensor Drift
+          ├── Context Change
+          ├── New Dynamics
+          └── Unknown Shift
+重点是区分偶然误差与持续性变化。
+单次错误通常不足以证明世界模型失效；但如果某类预测连续偏离，而且偏差具有一致的模式，就应该重新检查模型。
+系统可以并行维护：
+Current Model
++
+Candidate Model
++
+Drift Evidence
+当新模型在相应环境中得到充分验证后，再决定是否替换旧模型，或者保留两者并按场景调用。
+十、统一学习数据结构
+v0.8 可以使用以下对象串联预测、探索、记忆与学习。
+{
+  "learning_id": "LEARN-000081",
+  "source_model_version": "WM-1.3",
+  "source_state_id": "WORLD-1842",
+  "experience_refs": [
+    "EPISODE-001",
+    "EPISODE-018",
+    "EPISODE-046"
+  ],
+  "prediction_error": {
+    "type": "transition_model_error",
+    "magnitude": 0.37,
+    "evidence_refs": [
+      "OBS-00931",
+      "OBS-00934"
+    ]
+  },
+  "candidate_update": {
+    "type": "structural_update",
+    "description": "Add object interaction dynamics",
+    "new_version": "WM-1.4"
+  },
+  "evaluation": {
+    "status": "pending",
+    "held_out_test": null,
+    "regression_test": null
+  },
+  "deployment_status": "candidate"
+}
+其中 0.37 只是示例数值，不代表真实运行结果。
+这个结构明确区分了：
+1.	发现问题。
+2.	提出模型更新。
+3.	验证更新。
+4.	决定是否采用。
+提出更新不等于更新成功，验证通过也不等于新模型在所有环境中都适用。
+十一、MWS-1 v0.8 与 v0.7 如何连接？
+v0.7 已经可以模拟多种探索路径。
+v0.8 让每条路径的真实结果成为模型学习的数据。
+例如：
+v0.7
+
+Candidate A → 观察
+Candidate B → 等待
+Candidate C → 询问
+Candidate D → 交互
+现实发生后：
+Actual Outcome
+      │
+      ▼
+Compare with Predicted Outcomes
+      │
+      ▼
+Record Prediction Error
+      │
+      ▼
+Update Experience Memory
+      │
+      ▼
+Learn Which Model Assumptions Failed
+      │
+      ▼
+Evaluate Candidate Model
+      │
+      ▼
+Update World Model
+这里还有一个重要区别：
+未被选择的探索路径，其结果通常并未真实发生。
+系统可以通过模拟估计它们的可能结果，但不能把模拟结果当成现实观测。若要评估不同选择的真实效果，就需要后续观测、合适的对照设计，或者其他能够支持该结论的证据。
+这样，就能同时利用真实经验和模拟结果，又不混淆二者。
+十二、v0.8 完整架构图
+                        REAL WORLD
+                             │
+                             ▼
+                    MULTIMODAL SENSE
+                             │
+                             ▼
+                          EVIDENCE
+                             │
+                             ▼
+                       EVENT / STATE
+                             │
+                             ▼
+                       EPISODE MEMORY
+                             │
+                             ▼
+                     WORLD MODEL vN
+                             │
+               ┌─────────────┴─────────────┐
+               ▼                           ▼
+          PREDICTION                 BELIEF STATE
+               │                           │
+               └─────────────┬─────────────┘
+                             ▼
+                    COUNTERFACTUAL MODEL
+                             │
+                             ▼
+                    EXPLORATION ENGINE
+                             │
+                             ▼
+                      REAL INTERACTION
+                             │
+                             ▼
+                       ACTUAL OUTCOME
+                             │
+                             ▼
+                     PREDICTION ERROR
+                             │
+                             ▼
+                     ERROR CLASSIFICATION
+                             │
+                             ▼
+                     EXPERIENCE REPLAY
+                             │
+                             ▼
+                      RULE DISCOVERY
+                             │
+                             ▼
+                      MODEL ADAPTATION
+                             │
+                             ▼
+                    CANDIDATE MODEL vN+1
+                             │
+                             ▼
+                      MODEL EVALUATION
+                             │
+                  ┌───────────┐
+                  ▼          ▼          ▼
+               PROMOTE    CONDITIONAL   REJECT
+                  │          │          │
+                  └───────────┘
+                             ▼
+                      ACTIVE MODEL SET
+                             │
+                             ▼
+                       FUTURE PREDICTION
+                             │
+                             └────────→ LOOP
+十三、v0.8 的完成标准
+这一版不能仅以“模型能自动训练”作为完成标准。
+建议至少通过以下测试：
+测试 A：误差定位
+人为构造传感器误差、状态估计误差和动态模型误差，检查系统能否区分不同来源。
+测试 B：规律发现
+使用多个相互关联的 Episode，检查系统能否提出可检验的规律，并保留与假设冲突的证据。
+测试 C：模型更新
+为模型加入缺失的状态变量或动态关系，检查更新后的模型能否改善预测。
+测试 D：泛化能力
+在未参与训练的场景中测试新模型，防止它只记住已有案例。
+测试 E：模型退化与恢复
+让新模型在某些场景中表现变差，验证系统能否识别退化、限制其适用范围，并恢复到已验证版本。
+测试 F：未知环境
+引入此前没有覆盖的场景，检查系统能否表达不确定性，而不是强行输出确定答案。
+以上测试通过后，才能认为 v0.8 的自我改进闭环具备初步工程可信度。
+目前这里给出的是架构设计与验收规范，尚未执行真实训练或测试。
+v0.9：Causal World Model（因果世界模型）。
+这一版的核心，是让 MWS 从学习世界的变化规律，进一步进入对变化原因、作用机制，以及条件改变后可能产生的结果的建模。
+v0.8 已经能够发现预测误差、学习规律、更新模型。
+v0.9 要解决的问题是：
+为什么发生？什么导致了变化？如果改变其中一个条件，结果会怎样？
+我们将因果推断直接接入现有的 Event、State、Episode、Prediction、Exploration 和 Model Learning，不另建一套割裂的系统。
+一、v0.9 总体架构
+                      REAL WORLD
+                           │
+                           ▼
+                   MULTIMODAL SENSING
+                           │
+                           ▼
+                        EVIDENCE
+                           │
+                           ▼
+                     EVENT / STATE
+                           │
+                           ▼
+                     EPISODE MEMORY
+                           │
+                           ▼
+                    WORLD MODEL vN
+                           │
+              ┌─────────────┐
+              ▼                         ▼
+       OBSERVED PATTERNS          PREDICTION ERRORS
+              │                         │
+              └────────────┘
+                           ▼
+                   CAUSAL DISCOVERY
+                           │
+                           ▼
+                  CAUSAL HYPOTHESES
+                           │
+                           ▼
+                  CAUSAL WORLD MODEL
+                           │
+             ┌──────────────┐
+             ▼             ▼             ▼
+       MECHANISM       INTERVENTION   COUNTERFACTUAL
+       MODELING        EVALUATION     SIMULATION
+             │             │             │
+             └──────────────┘
+                           ▼
+                  CAUSAL PREDICTIONS
+                           │
+                           ▼
+                  EXPLORATION PLANNER
+                           │
+                           ▼
+                   OBSERVE / ACT
+                           │
+                           ▼
+                    REAL OUTCOME
+                           │
+                           ▼
+                  CAUSAL MODEL UPDATE
+                           │
+                           └──────→ LOOP
+整个架构继续沿用 v0.8 的模型版本管理、证据追溯和独立评估机制。
+新增的重点不是简单增加一个“因果推理模块”，而是让系统能够明确区分：
+•	直接观察到的事实。
+•	从观察中推断的关联。
+•	尚待验证的因果假设。
+•	通过干预得到的证据。
+•	依赖模型假设生成的反事实结果。
+这五类信息不能混为一谈。
+二、核心升级：从相关关系到因果关系
+假设在一个房间内反复观察到：
+Person-01 伸手
+       ↓
+Cup-02 移动
+多次观察后，系统发现二者高度相关。
+但这还不能直接证明伸手导致杯子移动。
+可能存在其他解释：
+1.	人物抓住杯子并移动它。
+2.	桌面受到其他物体撞击，导致杯子移动。
+3.	摄像头发生移动，杯子只是看起来改变了位置。
+4.	人物和杯子同时受到第三个因素影响。
+因此 v0.9 必须建立三层表示。
+Layer A：Observation
+实际观测到什么？
+OBS-001
+hand_position changed
+
+OBS-002
+cup_position changed
+Layer B：Association
+哪些变化经常一起出现？
+Association:
+hand_motion ↔ cup_motion
+
+Strength: 0.84
+Layer C：Causal Hypothesis
+什么机制可能导致了变化？
+Hypothesis H-001:
+
+hand applies force to cup
+          ↓
+cup accelerates
+          ↓
+cup position changes
+其中 0.84 只是示例关联分数，并非真实测试结果，也不代表因果概率。
+v0.9 的原则：相关性可以产生因果假设，但不能单独完成因果确认。
+三、Causal Graph：让因果关系进入世界模型
+v0.9 引入核心对象：
+Causal Graph
+它与 v0.3 的 State Graph 不同。
+State Graph 描述状态如何变化。
+Causal Graph 描述哪些变量可能影响哪些变量，以及这种影响通过什么机制发生。
+例如：
+Person Hand Motion
+        │
+        ▼
+Physical Contact
+        │
+        ▼
+Applied Force
+        │
+        ▼
+Cup Acceleration
+        │
+        ▼
+Cup Velocity
+        │
+        ▼
+Cup Position
+与此同时，环境变量也会影响结果：
+Surface Friction ──────┐
+                       ▼
+Applied Force ──→ Cup Acceleration
+                       │
+Cup Mass ────────┘
+一个更完整的动态模型可以写成：
+\[ S_{t+1}=f(S_t,A_t,E_t,\varepsilon_t) \]
+其中：
+•	\(S_t\)：当前世界状态。
+•	\(A_t\)：动作或干预。
+•	\(E_t\)：环境条件。
+•	\(\varepsilon_t\)：尚未被模型解释的扰动。
+•	\(f\)：系统学习得到的状态转换机制。
+在这里，\(A_t\) 不仅可以表示机器人的动作，也可以表示人物动作、物体交互或其他影响世界的事件。
+模型可以进一步将状态拆成多个变量：
+\[ S_t=(X_t,V_t,C_t,F_t,\ldots) \]
+例如位置、速度、接触状态、作用力估计等。
+这样，MWS 就不再只预测“杯子可能移动”，而是尝试解释杯子运动与哪些状态、动作和环境条件有关。
+需要注意，图中的箭头首先表示模型提出的影响关系。只有在满足适当的识别条件并获得充分证据后，才能把它解释为可信的因果关系。
+四、Temporal Causality：把时间顺序纳入因果推断
+因果判断不能忽略时间。
+例如：
+t0：杯子静止
+t1：人物接触杯子
+t2：杯子开始加速
+t3：杯子发生位移
+t4：杯子停止
+可以把这一过程表示为：
+Episode-208
+│
+├── Event-1: Cup stationary
+├── Event-2: Hand contacts cup
+├── Event-3: Cup accelerates
+├── Event-4: Cup moves
+└── Event-5: Cup stops
+然后生成候选因果机制：
+Contact
+   ↓
+Force Transfer
+   ↓
+Acceleration
+   ↓
+Motion
+系统还要检查其他可能解释，例如桌面振动、物体碰撞或视觉追踪错误。
+因此，时间先后关系可以帮助排除不合理的假设，却不能单独证明因果关系。
+v0.9 可以为每个因果假设记录：
+CausalHypothesis
+├── cause_candidate
+├── effect_candidate
+├── temporal_order
+├── proposed_mechanism
+├── supporting_evidence
+├── contradicting_evidence
+├── confounders
+├── identification_assumptions
+└── confidence_status
+这样，因果推断就能与之前的 Episode Memory 紧密连接。
+________________________________________
+五、Intervention Engine：从观察转向干预
+这是 v0.9 最重要的能力之一。
+观察只能告诉系统：
+在当前条件下，哪些事情一起发生？
+干预则进一步研究：
+如果人为改变某个因素，其他结果会怎样变化？
+在因果推断中，可以使用干预符号：
+\[ P(Y\mid do(X=x)) \]
+它表示在特定条件下主动设置变量 \(X=x\) 时，结果 \(Y\) 的分布。
+这不同于单纯观察到 \(X=x\) 后计算的：
+\[ P(Y\mid X=x) \]
+两者在存在混杂因素时可能有显著差异。
+实例：杯子为什么移动？
+观察到：
+手部移动
+杯子移动
+它提出两个假设：
+H1：手部通过接触推动杯子。
+
+H2：桌面振动同时影响手部和杯子。
+为了区分两者，系统可以设计观察或实验：
+实验 A：观察接触状态
+检查杯子移动前，手是否真的接触杯子。
+实验 B：改变接触条件
+在可控的实验环境中，比较接触与不接触时杯子的运动情况。
+实验 C：监测桌面振动
+记录桌面振动，并检查它能否解释杯子的位移。
+结果可以更新不同假设的支持程度。
+但需要明确：如果实验中还存在未控制的因素，就不能仅凭结果断定因果关系已经被完全识别。
+此外，真实世界中的干预需要满足任务条件。例如，机器人可以在安全、可控的测试环境中轻推实验用杯子，但不能为了验证模型而随意干扰现实人物或破坏他人的物品。
+六、Counterfactual Engine：如果当时没有发生某件事？
+v0.7 已经具备反事实探索。
+v0.9 将其与因果模型结合。
+假设实际发生：
+Person applies force
+        ↓
+Cup moves 20 cm
+系统可以提出：
+Counterfactual A
+
+如果没有发生接触，
+杯子还会移动吗？
+或者：
+Counterfactual B
+
+如果施加的作用力更小，
+杯子会移动多远？
+通过学习得到的动态模型，系统可以估计不同条件下的结果。
+例如：
+条件	预测结果
+实际观察到的接触和作用力	杯子移动约 20 cm
+不发生接触，其他条件近似不变	杯子可能保持静止
+施加较小作用力	杯子可能移动较短距离
+这些只是说明模型结构的示例，不是对真实杯子运动的实测结果。
+这里有两个重要限制。
+第一，反事实结果是模型估计，并非已经发生的现实事件。
+第二，反事实预测的可信程度取决于模型对相关条件的覆盖程度。超出训练经验的场景，应当扩大不确定性，而不是给出虚假的精确答案。
+七、Causal Discovery：自动发现潜在的因果结构
+v0.8 的 Rule Discovery 可以发现重复出现的规律。
+v0.9 进一步提出可能的因果结构。
+例如，系统长期观察到：
+人物接触物体
+物体运动
+人物改变握持方式
+物体旋转
+系统可以提出：
+H1:
+Contact influences object motion.
+
+H2:
+Grip configuration influences object rotation.
+
+H3:
+Applied force and surface friction
+jointly influence acceleration.
+但这些假设的识别难度不同。
+有些关系可以通过时间序列和运动学证据得到较强支持；有些则需要额外的干预或对照实验。
+因此，v0.9 不应该把自动发现等同于自动证明。
+建议将因果假设分成以下状态：
+PROPOSED
+    ↓
+OBSERVATION_SUPPORTED
+    ↓
+ALTERNATIVE_EXPLANATIONS_CHECKED
+    ↓
+INTERVENTION_TESTED
+    ↓
+VALIDATED_WITHIN_SCOPE
+同时允许：
+CONFLICTED
+UNIDENTIFIED
+REJECTED
+例如，系统可能已经发现某种关联，但因为无法区分两个竞争性的因果解释，所以状态应当保持 UNIDENTIFIED。
+这比强迫系统对所有现象给出唯一原因更可靠。
+八、Causal Model 与 MWS 现有模块的连接
+v0.9 不需要推翻之前的架构，而是将因果关系嵌入现有的数据流。
+既有模块	v0.9 的升级
+Event Engine	记录潜在原因、结果及时间顺序
+State Transition Engine	学习状态转换背后的影响机制
+Episode Memory	提供完整事件序列与竞争解释
+Prediction Engine	生成基于因果机制的预测
+Active Perception	寻找能够区分因果假设的观测
+Exploration Engine	规划信息价值较高的实验或交互
+World Model Learning	更新因果图、动态方程及适用范围
+Model Evaluation	检验因果预测与干预结果的一致性
+其中最重要的连接是：
+Active Perception 不再只寻找最有信息量的观察，而是寻找最能区分竞争性因果解释的观察。
+例如，两个模型都能解释杯子移动。
+普通观察可能无法区分它们。
+但如果一个模型预测“没有接触时杯子仍可能移动”，另一个模型预测“没有接触时杯子保持静止”，那么检测接触状态就可能成为更有价值的观察。
+九、统一数据结构：Causal Hypothesis
+建议新增一个独立对象，而不是直接把因果推断塞进 Event 或 State。
+{
+  "causal_hypothesis_id": "CAUSAL-00017",
+  "model_version": "CM-0.9.1",
+  "cause": {
+    "variable": "physical_contact",
+    "entity": "Person-01",
+    "time_window": "t0-t1"
+  },
+  "effect": {
+    "variable": "cup_acceleration",
+    "entity": "Cup-02",
+    "time_window": "t1-t2"
+  },
+  "mechanism": {
+    "type": "force_transfer",
+    "model_ref": "DYNAMICS-004"
+  },
+  "supporting_evidence": [
+    "OBS-00931",
+    "OBS-00934"
+  ],
+  "contradicting_evidence": [],
+  "alternative_hypotheses": [
+    "CAUSAL-00018"
+  ],
+  "identification_status": "unidentified",
+  "confidence": null,
+  "scope": {
+    "environment": "controlled_tabletop",
+    "conditions": [
+      "contact_observed",
+      "cup_motion_detected"
+    ]
+  },
+  "validation_status": "pending"
+}
+这里将 confidence 设为 null，因为尚未进行实际的概率估计。
+这也是 v0.9 的重要原则：没有经过定义和计算的置信度，就不要随意填入一个数字。
+identification_status 和 validation_status 也必须分开。
+一个模型可能已经通过某些预测测试，却仍然无法唯一识别真正的因果机制。
+十、Causal Exploration Planner
+接下来，将 v0.6 的信息增益、v0.7 的探索路径和 v0.9 的因果假设整合起来。
+系统面对多个候选观察或干预时，评估：
+•	能否区分竞争性因果假设。
+•	预期结果是否能够被可靠测量。
+•	时间与计算成本。
+•	是否存在更简单的观察方式。
+•	干预是否可控、可逆且符合当前任务条件。
+可以采用如下规划目标：
+\[ a^*=\arg\max_{a\in\mathcal{A}} \left[ IG_{\text{causal}}(a) -\lambda C(a) \right] \]
+其中：
+•	\(a\)：候选观察或干预。
+•	\(IG_{\text{causal}}(a)\)：该操作预期能够减少多少关于因果模型的不确定性。
+•	\(C(a)\)：操作成本。
+•	\(\lambda\)：成本权重。
+这个公式只是一个基础版本。实际实现还需要考虑测量噪声、干预效果的可识别性，以及不同任务对结果的要求。
+例如：
+Hypothesis A:
+Hand contact causes cup motion.
+
+Hypothesis B:
+Table vibration causes cup motion.
+候选操作：
+A. 继续观察手部动作
+B. 测量桌面振动
+C. 检查接触发生的准确时间
+D. 在可控环境中比较接触与不接触条件
+系统需要判断哪种操作最能区分两个假设，而不是只选择最容易执行的动作。
+如果现有条件无法支持可靠的区分，正确结果可以是：
+CAUSAL CONCLUSION:
+UNIDENTIFIED
+
+NEXT:
+Collect additional evidence.
+系统不必为了完成任务而强行给出结论。
+十一、MWS-1 v0.9 完整闭环
+将之前的所有版本连接起来：
+REAL WORLD
+    │
+    ▼
+MULTIMODAL SENSING
+    │
+    ▼
+EVIDENCE
+    │
+    ▼
+EVENT / STATE
+    │
+    ▼
+EPISODE MEMORY
+    │
+    ▼
+WORLD MODEL
+    │
+    ├────────┐
+    ▼               ▼
+PREDICTION      CAUSAL DISCOVERY
+    │               │
+    ▼               ▼
+ERROR ANALYSIS  CAUSAL HYPOTHESES
+    │               │
+    └────────┘
+            ▼
+      CAUSAL WORLD MODEL
+            │
+       ┌──┴──┐
+       ▼         ▼
+ COUNTERFACTUAL  INTERVENTION
+ SIMULATION      PLANNING
+       │         │
+       └──┬────┘
+            ▼
+    CAUSAL EXPLORATION
+            │
+            ▼
+   OBSERVE / TEST / ACT
+            │
+            ▼
+      ACTUAL OUTCOME
+            │
+            ▼
+      CAUSAL EVALUATION
+            │
+            ▼
+      MODEL REVISION
+            │
+            ▼
+     VALIDATED MODEL SET
+            │
+            └────────→ WORLD MODEL
+十二、v0.9 的工程验收标准
+建议使用五组测试判断因果建模是否真正发挥作用。
+测试 1：相关性与因果性的区分
+构造一个包含共同原因的场景，检查系统能否避免仅凭相关性得出因果结论。
+测试 2：竞争性假设
+给出两个都能解释现有观测的模型，检查系统能否明确记录两者，而不是强制选定一个。
+测试 3：干预预测
+在可控环境中改变一个变量，比较不同因果模型对结果的预测与实际观测。
+测试 4：反事实校准
+对未发生的结果生成预测，并在具有可靠实验设计的数据上评估其可信度。不能把模拟结果直接当成实测结果。
+测试 5：环境变化
+在不同物体、环境或作用条件下测试模型，判断原有因果关系是否仍然适用。
+验收时应分别报告预测准确性、因果识别能力、适用范围和不确定性校准，不能只用一个总分代替全部指标。
+________________________________________
+十三、v0.9 的阶段性成果
+到这里，的能力链已经扩展为：
+版本	核心能力
+v0.1	多模态感知
+v0.2	事件识别
+v0.3	状态转换
+v0.4	情节与交互记忆
+v0.5	多路径预测
+v0.6	主动感知
+v0.7	反事实探索
+v0.8	世界模型学习
+v0.9	因果发现、干预分析与机制建模
+v1.0：Unified Predictive World Model（统一预测式世界模型）。
+这一版不是继续简单增加模块，而是把 v0.1 到 v0.9 的能力整合成一套统一运行架构。
+核心目标是：
+让 AI 持续感知现实、维护世界状态、理解事件、记忆过程、预测未来、主动探索、学习规律，并在证据允许的范围内推断因果关系。
+这里的关键变化，是从一组能力模块进入一个共享状态、共享证据、共享时间轴、共享模型版本的系统。
+整体划分为五个协同层。
+┌────────────────────┐
+│              v1.0                     │
+│       Unified Predictive World Model        │
+├────────────────────┤
+│                                             │
+│  L1  MULTIMODAL INPUT                       │
+│      Audio / Vision / Depth / IMU / Text    │
+│                    │                        │
+│                    ▼                        │
+│  L2  WORLD STATE & MEMORY                   │
+│      Entities / Events / States / Episodes  │
+│      Relations / Evidence / Uncertainty     │
+│                    │                        │
+│                    ▼                        │
+│  L3  WORLD MODEL                            │
+│      Dynamics / Prediction / Causality      │
+│      Beliefs / Counterfactuals              │
+│                    │                        │
+│                    ▼                        │
+│  L4  INQUIRY & PLANNING                     │
+│      Active Perception / Exploration        │
+│      Action Simulation / Goal Evaluation    │
+│                    │                        │
+│                    ▼                        │
+│  L5  EXECUTION & LEARNING                   │
+│      Action / Feedback / Error Analysis      │
+│      Model Adaptation / Evaluation           │
+│                    │                        │
+│                    └─────┐            │
+│                                ▼            │
+│                         WORLD UPDATE        │
+└────────────────────────┘
+
+注意：这五层是逻辑划分，不要求五层依次串行执行。
+例如，视觉跟踪、音频事件检测、状态更新和短期预测可以并行运行。只有当任务需要某项信息时，系统才调度相应计算。
+二、统一数据基础：World State Contract
+v1.0 首先确立统一的数据契约。
+此前的 Event、State、Episode、Prediction、Hypothesis 和 Action 都需要使用一致的实体标识、时间基准和证据引用。
+核心对象如下：
+对象	作用	是否代表现实事实
+Entity	持续存在的对象或主体	身份是模型维护的，需允许匹配错误
+Observation	传感器直接观测	代表观测记录，不保证观测正确
+Evidence	支持或反驳某项判断的证据	需要保留来源和质量
+Event	某个时间段发生的变化	是基于证据建立的事件记录
+World State	当前世界的状态估计	可能不完整或错误
+Episode	一组有关联的事件	是对连续过程的组织
+Belief	关于可能状态的假设分布	不等于现实
+Prediction	对未来状态或事件的预测	尚未发生
+Causal Hypothesis	对变量影响关系的假设	不一定已经识别或验证
+Action	已计划或已执行的动作	计划与执行结果必须区分
+整个系统遵循：
+Observation 是观测，Evidence 是证据，Event 是事件记录，State 是状态估计，Prediction 是预测，Intent 是推断，Action 是决策或执行记录。
+没有任何单一模态可以直接宣布最终事实。
+统一对象信封
+所有跨模块消息都应包含一致的元数据。
+{
+  "object_id": "OBS-000184",
+  "object_type": "Observation",
+  "schema_version": "1.0",
+  "timestamp": {
+    "event_time": 1791528000.125,
+    "ingest_time": 1791528000.142,
+    "clock_id": "SENSOR-CLOCK-01"
+  },
+  "source": {
+    "sensor_id": "CAMERA-01",
+    "modality": "vision"
+  },
+  "entity_refs": [
+    "PERSON-07"
+  ],
+  "evidence_refs": [],
+  "confidence": 0.93,
+  "quality": {
+    "valid": true,
+    "occluded": false,
+    "stale": false
+  },
+  "payload": {}
+}
+以上时间戳和置信度仅用于展示数据格式，不代表真实传感器数据。
+实际实现中，还应使用单调时钟处理进程内时间差，使用明确的时钟同步机制处理跨设备时间对齐。不能仅凭两个时间戳的数值接近，就认定它们具有精确的因果顺序。
+三、统一世界状态：从数据集合到持续状态
+v1.0 的 World State 不只是一个场景描述，而是一个随证据不断更新的状态估计。
+例如：
+WORLD STATE: WS-1042
+│
+├── PERSON-07
+│   ├── position
+│   ├── orientation
+│   ├── body_pose
+│   ├── gaze
+│   ├── speaking_state
+│   └── uncertainty
+│
+├── CUP-02
+│   ├── position
+│   ├── velocity
+│   ├── contact_state
+│   └── uncertainty
+│
+├── RELATIONS
+│   ├── PERSON-07 → looking_at → CUP-02
+│   ├── PERSON-07 → near → TABLE-01
+│   └── CUP-02 → located_on → TABLE-01
+│
+├── ACTIVE EVENTS
+│
+├── ACTIVE EPISODES
+│
+└── WORLD UNCERTAINTY
+每次更新都产生新的状态版本：
+WS-1040
+   ↓
+WS-1041
+   ↓
+WS-1042
+这使系统可以回答：
+•	当前认为世界是什么状态？
+•	状态在何时发生了变化？
+•	哪些证据导致了变化？
+•	哪些判断仍然不确定？
+•	当前状态与先前状态有什么不同？
+状态更新不是抹去过去，而是产生新的估计，并保留必要的历史关系。
+四、统一时间系统：事件、状态与预测使用同一时间轴
+MWS 必须区分三种时间。
+1. Event Time
+现实中的事件发生时间。
+2. Processing Time
+系统收到并处理数据的时间。
+3. Prediction Horizon
+预测指向的未来时间。
+例如：
+10:00:00.100  人物开始伸手
+10:00:00.135  摄像头数据到达
+10:00:00.150  系统识别伸手事件
+10:00:00.200  模型生成未来预测
+10:00:00.500  观察到杯子移动
+如果系统不区分这些时间，就可能把延迟到达的数据误认为刚刚发生的事件，进而产生错误的状态转换和因果判断。
+因此 v1.0 引入统一的时间语义：
+Temporal Engine
+├── Event Time
+├── Processing Time
+├── Valid Time
+├── Prediction Horizon
+├── Clock Synchronization
+└── Late Event Reconciliation
+对于实时系统，允许短时间内出现暂时不完整的状态，但在迟到数据到达后，必须能够重新计算相关事件、状态和预测，而不是无条件覆盖当前状态。
+五、统一预测引擎：Future State Graph
+v0.5 已经引入多路径预测。
+v1.0 将不同模块生成的预测统一到一个未来状态图中。
+CURRENT WORLD STATE
+        │
+        ▼
+FUTURE STATE GRAPH
+        │
+        ├── Trajectory A
+        │     ├── Expected Events
+        │     └── Predicted States
+        │
+        ├── Trajectory B
+        │     ├── Expected Events
+        │     └── Predicted States
+        │
+        └── Trajectory C
+              ├── Expected Events
+              └── Predicted States
+每个预测必须明确：
+•	来源状态版本。
+•	预测时间范围。
+•	使用的模型版本。
+•	主要假设。
+•	置信度或概率分布。
+•	已知的不确定性。
+•	适用条件。
+例如：
+{
+  "prediction_id": "PRED-00421",
+  "source_state_id": "WS-1042",
+  "model_version": "WM-1.0.0",
+  "horizon_ms": 2000,
+  "hypotheses": [
+    {
+      "event": "person_reaches_cup",
+      "probability": 0.61
+    },
+    {
+      "event": "person_turns_away",
+      "probability": 0.24
+    },
+    {
+      "event": "unknown",
+      "probability": 0.15
+    }
+  ]
+}
+以上概率仅为示例。
+如果这些假设构成互斥且穷尽的结果集合，概率之和应为 1。实际系统必须明确定义预测事件的语义，避免把相互重叠的事件概率直接相加。
+六、统一因果模型：Causal World Model
+v1.0 将 v0.9 的因果能力接入统一世界模型。
+它不再维护与现实状态完全脱离的独立因果图，而是让因果假设引用已有的实体、变量、事件和状态转换。
+例如：
+Person Hand Motion
+        │
+        ▼
+Physical Contact
+        │
+        ▼
+Applied Force
+        │
+        ▼
+Cup Acceleration
+        │
+        ▼
+Cup Motion
+每一条关系都可以具有不同的验证状态：
+PROPOSED
+OBSERVATION_SUPPORTED
+INTERVENTION_TESTED
+VALIDATED_WITHIN_SCOPE
+CONFLICTED
+UNIDENTIFIED
+这样，系统能够区分：
+•	观察到的事件序列。
+•	模型认为可能存在的因果关系。
+•	已经通过实验支持的机制。
+•	当前数据无法识别的原因。
+当预测发生偏差时，系统可以检查：问题来自感知、状态估计、动态模型，还是因果假设。
+它不必每次都重新训练整个系统。
+七、统一主动感知与探索
+v0.6 的 Active Perception 和 v0.7 的 Exploration Engine 在 v1.0 中使用同一个候选操作接口。
+CURRENT STATE
+      │
+      ▼
+UNCERTAINTY ANALYSIS
+      │
+      ▼
+CANDIDATE GENERATION
+      │
+      ├── Observe
+      ├── Wait
+      ├── Ask
+      ├── Move Sensor
+      ├── Run Simulation
+      └── Perform Task Action
+      │
+      ▼
+EXPECTED OUTCOME
+      │
+      ▼
+UTILITY EVALUATION
+      │
+      ▼
+SELECTED OPERATION
+候选操作可以根据以下因素进行比较：
+\[ U(a)= \alpha I(a) +\beta G(a) +\gamma R(a) -\lambda C(a) \]
+其中：
+•	\(I(a)\)：预期信息收益。
+•	\(G(a)\)：任务目标相关的预期收益。
+•	\(R(a)\)：预期降低的风险或错误代价。
+•	\(C(a)\)：时间、计算或执行成本。
+•	\(\alpha,\beta,\gamma,\lambda\)：根据具体任务确定的权重。
+这只是一个可配置的基础目标函数。
+如果任务只需要确认一个人的视线方向，信息收益可能占主导。如果机器人需要移动物体，动作的实际后果就必须纳入评估。
+同时，系统必须区分两类结果：
+模拟结果用于评估候选方案，现实观测结果用于更新对现实的认识。两者共享数据格式，但不能混淆来源。
+八、统一学习闭环：从现实反馈更新模型
+v1.0 将 v0.8 的自我改进机制接入整个运行时。
+PREDICTION
+    │
+    ▼
+REAL OBSERVATION
+    │
+    ▼
+OUTCOME MATCHING
+    │
+    ▼
+ERROR CLASSIFICATION
+    │
+    ├── Perception Error
+    ├── State Error
+    ├── Dynamics Error
+    ├── Causal Model Error
+    └── Distribution Shift
+    │
+    ▼
+LEARNING CANDIDATE
+    │
+    ▼
+OFFLINE / SHADOW EVALUATION
+    │
+    ▼
+REGRESSION TEST
+    │
+    ▼
+MODEL VERSION DECISION
+    │
+    ├── Promote
+    ├── Conditional Use
+    └── Reject
+其中 Shadow Evaluation 是让候选模型使用相同的输入进行评估，但不让它直接控制真实动作。
+这样可以在不替换当前运行模型的情况下，比较候选模型的预测表现。
+对于在线学习，v1.0 应把模型训练、模型评估和模型部署区分开来。
+发现规律，不等于立即改变运行中的模型；新模型表现较好，也不等于它已经适用于所有环境。
+九、统一模块接口：让不同组件能够真正协作
+为了从架构图走向代码，v1.0 需要固定模块接口。
+建议定义以下逻辑接口：
+接口	输入	输出
+ingest_observation()	传感器数据	Observation
+update_evidence()	Observation、历史证据	Evidence
+detect_events()	Evidence、状态历史	Event
+update_world_state()	Event、Evidence	新状态版本
+update_episodes()	Event、State	Episode 更新
+predict_future()	State、模型版本	Future State Graph
+evaluate_uncertainty()	State、Beliefs、Predictions	Uncertainty Report
+generate_candidates()	状态、任务、未知项	候选观察与行动
+simulate_candidate()	模型、候选操作	模拟结果
+select_operation()	候选操作、效用、成本	选择结果
+evaluate_causality()	因果假设、证据	因果评估
+evaluate_model_update()	候选模型、测试数据	评估报告
+commit_model_version()	已批准的候选模型	新的活动版本
+这些接口是 v1.0 的逻辑契约，并不是已经实现的 Python 函数。
+实际工程中，每个接口还需要定义：
+•	参数类型。
+•	返回类型。
+•	错误处理。
+•	超时行为。
+•	版本兼容性。
+•	并发访问规则。
+•	数据来源与权限。
+这样才能避免模块之间只在概念上连接，却无法在程序中可靠地交换数据。
+十、运行时架构：事件驱动与并行处理
+MWS 面向实时语音、视觉和具身交互，因此不适合将所有计算都放进一个同步循环。
+v1.0 建议采用事件驱动架构。
+                SENSOR INPUTS
+                     │
+          ┌─────┼─────┐
+          ▼          ▼          ▼
+       AUDIO      VISION      DEPTH
+          │          │          │
+          └─────┼─────┘
+                     ▼
+               EVENT BUS
+                     │
+          ┌─────┼──────┐
+          ▼          ▼           ▼
+      TRACKING    EVENT DETECT  SCENE GRAPH
+          │          │           │
+          └─────┼──────┘
+                     ▼
+              STATE MANAGER
+                     │
+          ┌─────┼──────┐
+          ▼          ▼           ▼
+      PREDICTION  MEMORY      UNCERTAINTY
+          │          │           │
+          └─────┼──────┘
+                     ▼
+               PLANNER
+                     │
+                     ▼
+             ACTION GATEWAY
+                     │
+                     ▼
+                ENVIRONMENT
+十一、推荐的 Python 工程目录
+结合的发展目标，建议先建立一个可测试的 Python 原型。
+mws1/
+│
+├── pyproject.toml
+├── README.md
+│
+├── contracts/
+│   ├── observation.py
+│   ├── evidence.py
+│   ├── event.py
+│   ├── world_state.py
+│   ├── episode.py
+│   ├── prediction.py
+│   ├── causal_hypothesis.py
+│   └── action.py
+│
+├── runtime/
+│   ├── event_bus.py
+│   ├── scheduler.py
+│   ├── clock.py
+│   └── state_manager.py
+│
+├── perception/
+│   ├── audio/
+│   ├── vision/
+│   ├── depth/
+│   └── fusion.py
+│
+├── world_model/
+│   ├── entities.py
+│   ├── relations.py
+│   ├── dynamics.py
+│   ├── belief_state.py
+│   ├── prediction.py
+│   └── causal_model.py
+│
+├── memory/
+│   ├── event_store.py
+│   ├── episode_store.py
+│   └── experience_replay.py
+│
+├── planning/
+│   ├── active_perception.py
+│   ├── exploration.py
+│   ├── counterfactual.py
+│   └── utility.py
+│
+├── learning/
+│   ├── error_analysis.py
+│   ├── rule_discovery.py
+│   ├── model_adaptation.py
+│   └── evaluation.py
+│
+├── execution/
+│   └── action_gateway.py
+│
+└── tests/
+    ├── test_contracts.py
+    ├── test_state_transitions.py
+    ├── test_temporal_alignment.py
+    ├── test_prediction.py
+    ├── test_causal_model.py
+    └── test_model_updates.py
+这只是建议目录结构，尚未创建或运行代码。
+初期不必一次实现所有模块。应先让数据契约、事件处理、世界状态更新和基础预测形成可测试的闭环，再逐步接入真实传感器与学习模型。
+十二、v1.0 的验收标准
+
+要判断 MWS 是否从概念架构进入可运行系统，至少需要通过六组测试。
+测试	验收目标
+数据契约测试	不同模块能够读写兼容的数据结构
+状态一致性测试	并发事件不会造成无法解释的状态覆盖
+时间对齐测试	迟到数据不会被错误地当作最新现实
+多模态融合测试	单一模态失效时，其他模态仍能提供有效证据
+预测闭环测试	预测与实际观测能够关联，并计算误差
+模型更新测试	候选模型经过评估后才能成为活动版本
+对于实时语音和视觉，还应测量：
+•	端到端延迟。
+•	丢帧与丢事件比例。
+•	多模态时间对齐误差。
+•	状态更新频率。
+•	预测准确率与置信度校准。
+•	CPU、GPU、内存占用。
+V1.0 的定位是「统一架构基线」，而不是已经完成工程验证的生产系统。
+文中给出的数据结构、模块接口、目录建议和验收标准，均作为设计参考与后续实现依据。实际代码、传感器接入、性能指标与模型效果，需在具体工程中逐步验证。
+本架构计划作为 LUMENA 互动舞台的本地学习 / 具身感知模块参考设计使用，并可能以开源形式发布，供研究与工程参考。
+使用与贡献时请注意：
+1.	本文档描述的是架构与契约，不保证已有完整可运行实现。
+2.	示例中的时间戳、置信度、实体 ID 等仅为格式说明，不代表真实数据。
+3.	欢迎在保持核心数据模型一致性的前提下，扩展感知前端、世界模型与执行层。
+十三、v1.0 最终定义
+将整个架构压缩为一个核心闭环：
+             MULTIMODAL REALITY
+                     │
+                     ▼
+             OBSERVATION / EVIDENCE
+                     │
+                     ▼
+              UNIFIED WORLD STATE
+                     │
+          ┌─────┼─────┐
+          ▼          ▼          ▼
+       MEMORY    PREDICTION   CAUSAL MODEL
+          │          │          │
+          └─────┼─────┘
+                     ▼
+              UNCERTAINTY MODEL
+                     │
+                     ▼
+            INQUIRY / EXPLORATION
+                     │
+                     ▼
+            COUNTERFACTUAL EVALUATION
+                     │
+                     ▼
+              ACTION / OBSERVATION
+                     │
+                     ▼
+               REAL FEEDBACK
+                     │
+                     ▼
+               MODEL LEARNING
+                     │
+                     ▼
+             EVALUATED MODEL UPDATE
+                     │
+                     └──────→ WORLD STATE
+v1.0 的核心不是让所有模块同时输出一个答案，而是让它们围绕同一个世界状态协作，并保留彼此之间的证据关系、时间关系和不确定性。
+这样，系统能够持续完成：
+感知现实 → 建立状态 → 记忆过程 → 预测未来 → 检查未知 → 探索世界 → 获得反馈 → 修正模型。
+这构成了 MWS-1 第一阶段的统一架构基线。
+

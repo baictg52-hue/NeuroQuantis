@@ -1,0 +1,96 @@
+MWS v0.1–v1.0 (Open-Source Summary)
+Multimodal World State (MWS) is a unified world-state layer for embodied AI.
+It does not treat audio, vision, and text as separate recognition pipelines that end once labels are produced. Instead, it fuses multimodal inputs into a trackable World State.
+Core Principles
+•	Observation ≠ Fact: Sensors provide evidence; they do not directly decide truth
+•	Event is change; State is the world after change
+•	Intent is strictly separated from Event: Observed action ≠ inferred intention
+•	The platform is not forcibly taken over by bots: Agents are invoked on demand; default is read-only; writes require authorization
+Minimal Data Model
+Object	Meaning
+Entity	Persistently trackable objects (people, objects, robots, sound sources, etc.)
+Observation	Raw sensor observation
+Evidence	Evidence with time, source, and confidence
+Event	What changed in the world
+State	Current condition of an entity
+Relation	Relationships between entities
+Intent	Possible intention inferred from multimodal evidence
+WorldState	Unified snapshot of the world at a given moment
+Basic Loop
+文本
+Observation → Evidence → Event → State Transition → WorldState
+                                              ↓
+                                         Intent / Prediction
+                                              ↓
+                                           Action (authorized)
+                                              ↓
+                                        New Observation
+Scope of v0.1–v1.0
+Included:
+•	Unified event envelope (EventEnvelope)
+•	Versioned state commits (StateCommit)
+•	Append-only event log (EventLog)
+•	Multimodal evidence fusion design
+•	Temporal and confidence fields
+Explicitly out of scope (later versions):
+•	Real audio/video model integration
+•	Cross-modal entity association algorithms
+•	GPU inference scheduling
+•	Persistent crash recovery
+•	Multi-agent collaboration and long-term memory
+Design Goal
+Enable embodied systems to first:
+Continuously observe the world → update state with evidence → then decide whether to act
+rather than:
+Recognize one sentence → execute a command immediately
+
+ Open source protocol: MIT
+
+MWS v0.1–v1.0（开源版摘要）
+
+Multimodal World State 是一个面向具身 AI 的统一世界状态层。
+它不把声音、画面、文字分开“识别完就结束”，而是把多模态输入融合成可追踪的 世界状态（World State）。
+核心原则
+•	Observation ≠ Fact：传感器只提供证据，不直接决定真相
+•	Event 是变化，State 是变化后的世界
+•	Intent 与 Event 严格分离：观察到的动作 ≠ 推断出的意图
+•	平台不被 bot 强行接管：Agent 按需调用，默认只读，写入需授权
+最小数据模型
+对象	含义
+Entity	可持续跟踪的对象（人、物、机器人、声源等）
+Observation	传感器原始观测
+Evidence	带时间、来源、置信度的证据
+Event	世界发生了什么变化
+State	某个实体当前是什么样
+Relation	实体之间的关系
+Intent	从多模态证据推断出的可能意图
+WorldState	某一时刻的统一世界快照
+基本闭环
+文本
+Observation → Evidence → Event → State Transition → WorldState
+                                              ↓
+                                         Intent / Prediction
+                                              ↓
+                                           Action（需授权）
+                                              ↓
+                                        New Observation
+v0.1–v1.0 范围
+已包含：
+•	统一事件信封（EventEnvelope）
+•	版本化状态提交（StateCommit）
+•	追加写事件日志（EventLog）
+•	多模态证据融合思路
+•	时间轴与置信度字段
+明确不包含（留给后续版本）：
+•	真实音视频模型集成
+•	跨模态实体关联算法
+•	GPU 推理调度
+•	持久化崩溃恢复
+•	多智能体协作与长期记忆
+设计目标
+让具身系统先具备：
+持续观察世界 → 用证据更新状态 → 再决定是否行动
+而不是：
+识别一句话 → 直接执行命令
+
+开源协议：MIT
